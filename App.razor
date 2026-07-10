@@ -1,0 +1,23 @@
+﻿<CascadingAuthenticationState>
+  <Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+      <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+        <NotAuthorized>
+          @* Conteúdo opcional quando não autorizado *@
+          <div class="container py-5">
+            <h4>Você precisa entrar</h4>
+            <a class="btn btn-dark mt-2" href="/login">Ir para o login</a>
+          </div>
+        </NotAuthorized>
+        <Authorizing>
+          <p>Verificando permissão...</p>
+        </Authorizing>
+      </AuthorizeRouteView>
+    </Found>
+    <NotFound>
+      <LayoutView Layout="@typeof(MainLayout)">
+        <p>Página não encontrada.</p>
+      </LayoutView>
+    </NotFound>
+  </Router>
+</CascadingAuthenticationState>

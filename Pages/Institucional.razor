@@ -1,0 +1,212 @@
+@page "/institucional/{slug?}"
+@page "/institucional/faq/{faqSlug}"
+@using System.Text.Json
+@inject IWebHostEnvironment Env
+@inject NavigationManager Nav
+
+<section class="institutional-page">
+    <h3>Informações</h3>
+
+    <div class="account-layout institutional-layout">
+        <aside class="account-sidebar" aria-label="Menu institucional">
+            <nav class="account-menu">
+                <span class="institutional-menu-title">Empresa</span>
+                <NavLink href="/institucional/nossa-historia" class="account-menu-link">Nossa história</NavLink>
+                <NavLink href="/institucional/como-comprar" class="account-menu-link">Como comprar</NavLink>
+                <NavLink href="/institucional/pagamentos" class="account-menu-link">Pagamento e faturamento</NavLink>
+                <NavLink href="/institucional/privacidade" class="account-menu-link">Políticas de privacidade</NavLink>
+
+                <NavLink href="/institucional/devolucao-troca" class="account-menu-link">Devolução e troca</NavLink>
+                <NavLink href="/institucional/faq" class="account-menu-link">Perguntas frequentes</NavLink>
+            </nav>
+        </aside>
+
+        <section class="account-content institutional-content">
+            @if (conteudo is null)
+            {
+                <p>Carregando informações...</p>
+            }
+            else if (PaginaAtualSlug == "faq")
+            {
+                <h4>Perguntas frequentes</h4>
+
+                @if (faqSelecionada is null)
+                {
+                    <p class="institutional-subtitle">Escolha um tema para visualizar as perguntas relacionadas.</p>
+                    <div class="faq-topic-grid">
+                        @foreach (var categoria in conteudo.FaqCategorias)
+                        {
+                            <NavLink href="@($"/institucional/faq/{categoria.Slug}")" class="faq-topic-card">
+                                <span>@categoria.Titulo</span>
+                            </NavLink>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <NavLink href="/institucional/faq" class="institutional-back-btn">
+                        Voltar aos temas
+                    </NavLink>
+                    <h5 class="faq-section-title">@faqSelecionada.Titulo</h5>
+                    <div class="faq-list">
+                        @foreach (var item in faqSelecionada.Perguntas)
+                        {
+                            <details class="faq-item">
+                                <summary>@item.Pergunta</summary>
+                                <p>@item.Resposta</p>
+                            </details>
+                        }
+                    </div>
+                }
+            }
+            else if (paginaAtual is not null)
+            {
+                <article class="institutional-article">
+                    <h4>@paginaAtual.Titulo</h4>
+                    @if (!string.IsNullOrWhiteSpace(paginaAtual.Subtitulo))
+                    {
+                        <p class="institutional-subtitle">@paginaAtual.Subtitulo</p>
+                    }
+
+                    @foreach (var secao in paginaAtual.Secoes)
+                    {
+                        <section class="institutional-text-section">
+                            <h5>@secao.Titulo</h5>
+                            @foreach (var paragrafo in secao.Paragrafos)
+                            {
+                                <p>@paragrafo</p>
+                            }
+                        </section>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(paginaAtual.Chamada))
+                    {
+                        <div class="institutional-callout">
+                            <strong>@paginaAtual.Chamada</strong>
+                            @if (!string.IsNullOrWhiteSpace(paginaAtual.BotaoTexto))
+                            {
+                                <button type="button" class="institutional-cta" @onclick="AcionarBotaoPagina">
+                                    @paginaAtual.BotaoTexto
+                                </button>
+                            }
+                        </div>
+                    }
+                </article>
+            }
+            else
+            {
+                <h4>Conteúdo não encontrado</h4>
+                <p>Essa página institucional não está disponível no momento.</p>
+            }
+        </section>
+    </div>
+</section>
+
+@code {
+    [Parameter] public string? slug { get; set; }
+    [Parameter] public string? faqSlug { get; set; }
+
+    [CascadingParameter(Name = "OpenCadastroFlyout")]
+    public Func<Task>? OpenCadastroFlyout { get; set; }
+
+    ConteudoInstitucional? conteudo;
+    PaginaInstitucional? paginaAtual;
+    FaqCategoria? faqSelecionada;
+
+    string PaginaAtualSlug => !string.IsNullOrWhiteSpace(faqSlug)
+        ? "faq"
+        : string.IsNullOrWhiteSpace(slug) ? "nossa-historia" : slug.Trim().ToLowerInvariant();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarConteudoAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        ResolverPaginaAtual();
+    }
+
+    async Task CarregarConteudoAsync()
+    {
+        var arquivo = Env.WebRootFileProvider.GetFileInfo("conteudo/institucional.json");
+        if (!arquivo.Exists)
+        {
+            conteudo = new();
+            return;
+        }
+
+        await using var stream = arquivo.CreateReadStream();
+        conteudo = await JsonSerializer.DeserializeAsync<ConteudoInstitucional>(
+            stream,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+
+        ResolverPaginaAtual();
+    }
+
+    void ResolverPaginaAtual()
+    {
+        if (conteudo is null)
+            return;
+
+        faqSelecionada = null;
+        paginaAtual = PaginaAtualSlug == "faq"
+            ? null
+            : conteudo.Paginas.FirstOrDefault(p => string.Equals(p.Slug, PaginaAtualSlug, StringComparison.OrdinalIgnoreCase));
+
+        if (PaginaAtualSlug == "faq" && !string.IsNullOrWhiteSpace(faqSlug))
+        {
+            faqSelecionada = conteudo.FaqCategorias.FirstOrDefault(c =>
+                string.Equals(c.Slug, faqSlug.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    async Task AcionarBotaoPagina()
+    {
+        if (OpenCadastroFlyout is not null)
+        {
+            await OpenCadastroFlyout();
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(paginaAtual?.BotaoUrl))
+            Nav.NavigateTo(paginaAtual.BotaoUrl);
+    }
+
+    public class ConteudoInstitucional
+    {
+        public List<PaginaInstitucional> Paginas { get; set; } = new();
+        public List<FaqCategoria> FaqCategorias { get; set; } = new();
+    }
+
+    public class PaginaInstitucional
+    {
+        public string Slug { get; set; } = "";
+        public string Grupo { get; set; } = "";
+        public string Titulo { get; set; } = "";
+        public string? Subtitulo { get; set; }
+        public List<SecaoInstitucional> Secoes { get; set; } = new();
+        public string? Chamada { get; set; }
+        public string? BotaoTexto { get; set; }
+        public string? BotaoUrl { get; set; }
+    }
+
+    public class SecaoInstitucional
+    {
+        public string Titulo { get; set; } = "";
+        public List<string> Paragrafos { get; set; } = new();
+    }
+
+    public class FaqCategoria
+    {
+        public string Slug { get; set; } = "";
+        public string Titulo { get; set; } = "";
+        public List<FaqPergunta> Perguntas { get; set; } = new();
+    }
+
+    public class FaqPergunta
+    {
+        public string Pergunta { get; set; } = "";
+        public string Resposta { get; set; } = "";
+    }
+}

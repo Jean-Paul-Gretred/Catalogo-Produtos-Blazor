@@ -1,0 +1,120 @@
+﻿@page "/carrinho"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Routing
+@using System.Globalization
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject CatalogoProdutosBlazor.Services.CarrinhoState CartState
+@inject CatalogoProdutosBlazor.Services.CarrinhoService Cart
+@inject CatalogoProdutosBlazor.Services.IUserContext UserCtx
+<h3>Meu carrinho</h3>
+
+@if (!UserCtx.IsAuthenticated())
+{
+    <div class="alert alert-warning">Você precisa entrar para ver o carrinho.</div>
+    <NavLink class="btn btn-dark" href="/login">Entrar</NavLink>
+}
+else if (vm is null)
+{
+    <p>Carregando…</p>
+}
+else if (!vm.Itens.Any())
+{
+
+    <p>Seu carrinho está vazio.</p>
+}
+else
+{
+    <div class="cart-table-wrap">
+        <table class="table cart-table">
+            <thead>
+                <tr><th class="cart-image-col">Imagem</th><th>Produto</th><th class="text-end">Preço</th><th class="text-end">Qtde</th><th class="text-end">Subtotal</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var it in vm.Itens)
+                {
+                    <tr>
+                        <td class="cart-image-cell">
+                            <img class="order-product-thumb"
+                                 src="@ProdutoImagem(it.CodigoBarras)"
+                                 alt="Imagem do produto"
+                                 onerror="@ProdutoImagemFallback(it.CodigoBarras)" />
+                        </td>
+                        <td>@it.Descricao (@it.PR_COD)</td>
+                        <td class="text-end">@BRL(it.PrecoUnit)</td>
+
+                        <td class="text-end">
+                            <input type="number" min="1" step="1" value="@((int)it.Qtde)"
+                                   @onchange="e => AlterarQtde(it.Id, e.Value?.ToString())"
+                                   class="cart-qty-input" />
+                        </td>
+
+                        <td class="text-end">@BRL(it.Subtotal)</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => Remover(it.Id)">
+                                Remover
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="4" class="text-end">Total:</th>
+                    <th class="text-end">@BRL(vm.Total)</th>
+                    <th></th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div class="cart-actions d-flex gap-2 justify-content-center">
+        <NavLink class="btn btn-outline-secondary" href="/">Continuar comprando</NavLink>
+        <form method="post" action="/pedido/enviar" onsubmit="setClientDate()">
+            <input type="hidden" name="dataCliente" id="dataCliente" />
+            <button class="btn btn-primary">
+                Enviar pedido
+            </button>
+        </form>
+    </div>
+}
+
+@code {
+    CatalogoProdutosBlazor.Services.CarrinhoVM? vm;
+   
+    static readonly CultureInfo PtBr = new("pt-BR");
+    static string BRL(decimal v) => "R$ " + v.ToString("N2", PtBr);
+    static string ProdutoImagem(string? codigoBarras) =>
+        string.IsNullOrWhiteSpace(codigoBarras)
+            ? "/imagens/imagem_nao_encontrada.webp"
+            : $"/imagens/{codigoBarras}.webp";
+
+    static string ProdutoImagemFallback(string? codigoBarras) =>
+        string.IsNullOrWhiteSpace(codigoBarras)
+            ? "this.onerror=null;this.src='/imagens/imagem_nao_encontrada.webp';"
+            : $"this.onerror=null;(function(img,base){{var exts=['.png','.jpg','.jpeg'];let i=0;function n(){{if(i<exts.length){{img.onerror=function(){{i++;n();}};img.src=base+exts[i];}}else{{img.src='/imagens/imagem_nao_encontrada.webp';}}}} n();}})(this,'/imagens/{codigoBarras}');";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (UserCtx.IsAuthenticated())
+            vm = await Cart.ObterCarrinhoAsync();
+    }
+    async Task AlterarQtde(int itemId, string? v)
+    {
+        if (!UserCtx.IsAuthenticated()) return;
+        if (int.TryParse(v, out var qt) && qt > 0)
+        {
+            await Cart.AlterarQuantidadeAsync(itemId, qt);
+            vm = await Cart.ObterCarrinhoAsync();
+            await CartState.RefreshAsync(); // garante consistência com o banco
+        }
+
+    }
+    async Task Remover(int itemId)
+    {
+        if (!UserCtx.IsAuthenticated()) return;
+        await Cart.RemoverItemAsync(itemId);
+        vm = await Cart.ObterCarrinhoAsync();
+        await CartState.RefreshAsync(); // garante consistência com o banco
+    }
+}

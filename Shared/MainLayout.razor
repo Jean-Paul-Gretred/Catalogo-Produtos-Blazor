@@ -1,0 +1,1250 @@
+﻿@inherits LayoutComponentBase
+@using CatalogoProdutosBlazor.Data
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.WebUtilities
+@using CatalogoProdutosBlazor.Services
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+@inject CatalogoProdutosBlazor.Services.CarrinhoState CartState
+@inject CatalogoProdutosBlazor.Services.IUserContext UserCtx
+@inject CatalogoProdutosBlazor.Services.CarrinhoService Cart
+@inject UsuarioService UsuarioSvc
+@inject CatalogoProdutosBlazor.Services.ToastService Toast
+@inject AppDbContext _context
+@inject IConfiguration Config
+@inject IWebHostEnvironment Env
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>@TituloAba</PageTitle>
+
+<div class="app-shell" @onclick="CloseOverlays">
+    <header class="site-header">
+        <div class="header-top-message">
+            @MensagemTopoHeader
+        </div>
+        <div class="hp-bar">
+            <div class="hp-bar-inner" @onclick:stopPropagation="true">
+                <!-- LOGO: sempre volta para a Home e LIMPA filtros -->
+                <a class="hp-logo-link" href="/" @onclick="LogoClick" @onclick:preventDefault="true">
+                    <img class="hp-logo" src="@logoUrl" alt="Logo" />
+                </a>
+
+                <!-- PESQUISA -->
+                <div class="hp-center">
+                    <EditForm Model="@form" OnValidSubmit="Pesquisar" class="search-wrap">
+                        <div class="search-box">
+                            <InputText class="search-input" @bind-Value="form.Nome" placeholder="O que você procura?" />
+                            <button type="submit" class="icon-btn search" aria-label="Buscar">BUSCAR</button>
+                            <button type="button" class="icon-btn clear" aria-label="Limpar" @onclick="Limpar">✖</button>
+                        </div>
+                    </EditForm>
+                </div>
+
+                <!-- USER + CART -->
+                <div class="hp-right">
+                    <div class="user-box">
+                        <AuthorizeView>
+                            <Authorized>
+                                <span class="user-ico-link">
+                                    <img class="hp-ico-img" src="/Icones/icone.png" alt="Usuário" />
+                                </span>
+                            </Authorized>
+                        </AuthorizeView>
+
+                        <div class="user-dropdown" @onclick:stopPropagation="true">
+                            <AuthorizeView>
+                                <Authorized>
+                                    <button class="user-toggle" @onclick="() => showMenu = !showMenu">
+                                        Olá, @firstName ▾
+                                    </button>
+                                    @if (showMenu)
+                                    {
+                                        <div class="user-menu">
+                                            <NavLink class="btn w-100 text-start user-menu-item" href="/conta/dados" @onclick="CloseUserMenu">Meus dados</NavLink>
+                                            <NavLink class="btn w-100 text-start user-menu-item" href="/conta/pedidos" @onclick="CloseUserMenu">Meus pedidos</NavLink>
+                                            <button type="button" class="btn w-100 text-start user-menu-item user-menu-exit" @onclick="Sair">Sair</button>
+                                        </div>
+                                    }
+                                </Authorized>
+                                <NotAuthorized>
+                                    <button type="button" class="buy-intent-btn" @onclick="OpenLoginFlyout">
+                                        Quero comprar
+                                    </button>
+                                </NotAuthorized>
+                            </AuthorizeView>
+                        </div>
+                    </div>
+
+                    <AuthorizeView>
+                        <Authorized>
+                            <NavLink class="cart-box" href="/carrinho" title="Carrinho">
+                                <img class="hp-ico-img" src="/Icones/Carrinho.png" alt="Carrinho" />
+                                @if (CartCount > 0)
+                                {
+                                    <span class="cart-badge">@CartCount</span>
+                                }
+                            </NavLink>
+                        </Authorized>
+                    </AuthorizeView>
+                </div>
+
+                <nav class="department-nav" aria-label="Departamentos"
+                     @onmouseleave="AgendarFecharCategoriasPorHover">
+                    <div class="department-nav-inner">
+                        <a class="department-all-link"
+                           href="/produtos"
+                           @onmouseenter="AbrirCategoriasPorHover"
+                           @onclick="DepartamentoPrincipalClick"
+                           @onclick:preventDefault="true">
+                            <span class="department-menu-icon" aria-hidden="true">☰</span>
+                            <span>TODOS OS DEPARTAMENTOS</span>
+                        </a>
+
+                        <div class="department-featured">
+                            @foreach (var grupo in gruposTopo)
+                            {
+                                <div class="department-top-item">
+                                    <a class="department-link"
+                                       href="@($"/produtos?gp={Uri.EscapeDataString(grupo.GP_COD.Trim())}")"
+                                       @onclick="CloseOverlays">
+                                        @grupo.GP_DESCRICAO
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </nav>
+            </div>
+        </div>
+
+        @if (showCategorias)
+        {
+            <div class="cat-panel-fixed @(ShowSubsColumn ? "has-subs" : "")"
+                 @onmouseenter="ManterCategoriasAbertas"
+                 @onmouseleave="FecharCategoriasPorHover"
+                 @onclick:stopPropagation="true">
+                <p class="cat-panel-title">Categorias</p>
+
+                <div class="cat-menu">
+                    <!-- COLUNA: GRUPOS -->
+                    <div class="cat-col groups">
+                        <div class="cat-col-head">Grupos</div>
+                        <div class="cat-col-body">
+
+                            <!-- Todas -->
+                            <div class="cat-row">
+                                <button class="cat-item @(string.IsNullOrWhiteSpace(selectedGpCod) ? "active" : null)"
+                                        @onclick="() => EscolherGrupo(null)">
+                                    Todas
+                                </button>
+                            </div>
+
+                            @foreach (var g in grupos)
+                            {
+                                var gp = g.GP_COD?.Trim();
+                                var hasSubs = GrupoTemSub(gp);
+
+                                <div class="cat-row">
+                                    <!-- Label: clique filtra; hover (desktop) só "preview" -->
+                                    <button class="cat-item @(IsGrupoSelecionado(gp) ? "active" : null)"
+                                            @onmouseenter="() => PreviewGrupo(gp)"
+                                            @onclick="() => EscolherGrupo(gp)">
+                                        @g.GP_DESCRICAO
+                                    </button>
+
+                                    @if (hasSubs)
+                                    {
+                                        <!-- Setinha: no mobile expande; no desktop também pode abrir -->
+                                        <button type="button"
+                                                class="cat-expander @(string.Equals(openGpCod, gp, StringComparison.OrdinalIgnoreCase) ? "is-open" : null)"
+                                                title="Ver subcategorias"
+                                                @onclick:stopPropagation="true"
+                                                @onclick="() => ToggleExpandGrupo(gp)">
+                                            ▸
+                                        </button>
+                                    }
+                                </div>
+
+                                <!-- MOBILE: subcategorias inline (aparece só quando expandido) -->
+                                @if (string.Equals(openGpCod, gp, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <div class="cat-sub-inline">
+                                        <button class="cat-item @(string.IsNullOrWhiteSpace(selectedSpCod) && string.Equals(selectedGpCod, gp, StringComparison.OrdinalIgnoreCase) ? "active" : null)"
+                                                @onclick="() => EscolherSubGrupo(null)">
+                                            Todas do grupo
+                                        </button>
+
+                                        @foreach (var s in subgruposDoGrupo)
+                                        {
+                                            <button class="cat-item @(string.Equals(s.SP_COD, selectedSpCod, StringComparison.OrdinalIgnoreCase) ? "active" : null)"
+                                                    @onclick="() => EscolherSubGrupo(s.SP_COD)">
+                                                @s.SP_DESCRICAO
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <!-- COLUNA: SUBGRUPOS (DESKTOP/TABLET) -->
+                    <div class="cat-col subs">
+                        <div class="cat-col-head">Subcategorias</div>
+                        <div class="cat-col-body">
+                            @if (string.IsNullOrWhiteSpace(openGpCod))
+                            {
+                                <div class="cat-hint">Passe o mouse em um grupo (ou clique na setinha) para ver subcategorias.</div>
+                            }
+                            else
+                            {
+                                <button class="cat-item @(string.IsNullOrWhiteSpace(selectedSpCod) && string.Equals(selectedGpCod, openGpCod, StringComparison.OrdinalIgnoreCase) ? "active" : null)"
+                                        @onclick="() => EscolherSubGrupo(null)">
+                                    Todas do grupo
+                                </button>
+
+                                @foreach (var s in subgruposDoGrupo)
+                                {
+                                    <button class="cat-item @(string.Equals(s.SP_COD, selectedSpCod, StringComparison.OrdinalIgnoreCase) ? "active" : null)"
+                                            @onclick="() => EscolherSubGrupo(s.SP_COD)">
+                                        @s.SP_DESCRICAO
+                                    </button>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </header>
+
+    @if (showAuthFlyout)
+    {
+        <div class="login-flyout-backdrop" @onclick="CloseAuthFlyout">
+            <section class="login-flyout @(authFlyoutMode == AuthFlyoutMode.Cadastro ? "register" : null)"
+                     @onclick:stopPropagation="true"
+                     aria-label="@(authFlyoutMode == AuthFlyoutMode.Cadastro ? "Cadastrar para comprar" : "Entrar para comprar")">
+                <button type="button" class="login-flyout-close" aria-label="Fechar" @onclick="CloseAuthFlyout">×</button>
+                <img class="auth-logo" src="@logoUrl" alt="Logo" />
+
+                @if (authFlyoutMode == AuthFlyoutMode.Login)
+                {
+                    <h2 class="auth-title">Quero comprar</h2>
+
+                    <EditForm Model="@loginVm" OnValidSubmit="EntrarPeloFlyout">
+                        <DataAnnotationsValidator />
+                        @if (!string.IsNullOrWhiteSpace(loginError))
+                        {
+                            <div class="auth-alert">@loginError</div>
+                        }
+
+                        <div class="auth-field">
+                            <label for="flyout-email">E-mail</label>
+                            <InputText id="flyout-email" class="auth-input" @bind-Value="loginVm.Email" />
+                            <ValidationMessage For="() => loginVm.Email" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="flyout-senha">Senha</label>
+                            <div class="password-wrapper">
+                                <InputText id="flyout-senha"
+                                           @bind-Value="loginVm.Senha"
+                                           type="@(mostrarSenhaFlyout ? "text" : "password")"
+                                           class="auth-input" />
+                                <button type="button" class="eye-btn" @onclick="ToggleSenhaFlyout">
+                                    <img src="@(mostrarSenhaFlyout ? "/Icones/eye-off.png" : "/Icones/eye.png")"
+                                         alt="Mostrar senha" />
+                                </button>
+                            </div>
+                            <ValidationMessage For="() => loginVm.Senha" />
+                        </div>
+
+                        <button type="submit" class="auth-btn" disabled="@loginLoading">
+                            @(loginLoading ? "Entrando..." : "Entrar")
+                        </button>
+                    </EditForm>
+
+                    <div class="login-flyout-links">
+                        <button type="button" class="login-flyout-link" @onclick="EsqueciSenha">
+                            Esqueci minha senha
+                        </button>
+                        <button type="button" class="login-flyout-link" @onclick="ShowCadastroFlyout">
+                            Cadastre-se
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <h2 class="auth-title">Crie sua conta</h2>
+
+                    <EditForm EditContext="@registerEditContext" OnValidSubmit="CadastrarPeloFlyout">
+                        <DataAnnotationsValidator />
+                        @if (!string.IsNullOrWhiteSpace(registerError))
+                        {
+                            <div class="auth-alert">@registerError</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(registerSuccess))
+                        {
+                            <div class="auth-alert auth-success">@registerSuccess</div>
+                        }
+
+                        <div class="auth-field">
+                            <label for="flyout-register-nome">Nome completo</label>
+                            <InputText id="flyout-register-nome" class="auth-input" @bind-Value="registerVm.Nome" autocomplete="name" />
+                            <ValidationMessage For="() => registerVm.Nome" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="flyout-register-email">E-mail</label>
+                            <InputText id="flyout-register-email" type="email" class="auth-input" @bind-Value="registerVm.Email" autocomplete="email" />
+                            <ValidationMessage For="() => registerVm.Email" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="flyout-register-tel">Telefone (DDD + número)</label>
+                            <InputText id="flyout-register-tel" class="auth-input" @bind-Value="registerVm.Telefone" inputmode="numeric" autocomplete="tel" />
+                            <ValidationMessage For="() => registerVm.Telefone" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="flyout-register-cnpj">CNPJ</label>
+                            <InputText id="flyout-register-cnpj" class="auth-input" @bind-Value="registerVm.CNPJ" maxlength="32" autocomplete="off" @oninput="NormalizarCnpjCadastroInput" @onblur="NormalizarCnpjCadastroBlur" />
+                            <ValidationMessage For="() => registerVm.CNPJ" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="flyout-register-senha">Senha</label>
+                            <div class="password-wrapper">
+                                <InputText id="flyout-register-senha"
+                                           @bind-Value="registerVm.Senha"
+                                           type="@(mostrarSenhaCadastroFlyout ? "text" : "password")"
+                                           class="auth-input" />
+                                <button type="button" class="eye-btn" @onclick="ToggleSenhaCadastroFlyout">
+                                    <img src="@(mostrarSenhaCadastroFlyout ? "/Icones/eye-off.png" : "/Icones/eye.png")"
+                                         alt="Mostrar senha" />
+                                </button>
+                            </div>
+                            <ValidationMessage For="() => registerVm.Senha" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="flyout-register-conf">Confirmar senha</label>
+                            <div class="password-wrapper">
+                                <InputText id="flyout-register-conf"
+                                           @bind-Value="registerVm.ConfirmarSenha"
+                                           type="@(mostrarConfirmarCadastroFlyout ? "text" : "password")"
+                                           class="auth-input" />
+                                <button type="button" class="eye-btn" @onclick="ToggleConfirmarCadastroFlyout">
+                                    <img src="@(mostrarConfirmarCadastroFlyout ? "/Icones/eye-off.png" : "/Icones/eye.png")"
+                                         alt="Mostrar senha" />
+                                </button>
+                            </div>
+                            <ValidationMessage For="() => registerVm.ConfirmarSenha" />
+                        </div>
+
+                        <button type="submit" class="auth-btn" disabled="@registerLoading">
+                            @(registerLoading ? "Criando..." : "Criar conta")
+                        </button>
+                    </EditForm>
+
+                    <div class="login-flyout-links">
+                        <span class="login-flyout-hint">Já tem conta?</span>
+                        <button type="button" class="login-flyout-link" @onclick="ShowLoginFlyout">
+                            Entrar
+                        </button>
+                    </div>
+                }
+            </section>
+        </div>
+    }
+
+    <ToastHost />
+
+    <main class="app-main">
+        <CascadingValue Name="OpenLoginFlyout" Value="@((Func<Task>)OpenLoginFlyout)">
+            <CascadingValue Name="OpenCadastroFlyout" Value="@((Func<Task>)OpenCadastroFlyout)">
+                @Body
+            </CascadingValue>
+        </CascadingValue>
+    </main>
+
+    @if (!string.IsNullOrWhiteSpace(WhatsAppUrl))
+    {
+        <a class="whatsapp-float"
+           href="@WhatsAppUrl"
+           target="_blank"
+           rel="noopener noreferrer"
+           aria-label="Abrir conversa no WhatsApp">
+            <span class="whatsapp-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32" focusable="false">
+                    <path d="M16.03 3.2A12.77 12.77 0 0 0 3.25 15.95c0 2.25.59 4.45 1.72 6.39L3.14 29l6.82-1.79a12.75 12.75 0 0 0 6.07 1.55h.01A12.77 12.77 0 0 0 28.8 16 12.78 12.78 0 0 0 16.03 3.2Zm0 23.4h-.01c-1.94 0-3.84-.52-5.5-1.5l-.39-.23-4.04 1.06 1.08-3.94-.25-.4a10.53 10.53 0 0 1-1.61-5.64A10.7 10.7 0 0 1 16.03 5.36 10.7 10.7 0 0 1 26.74 16 10.7 10.7 0 0 1 16.03 26.6Zm5.87-8.01c-.32-.16-1.9-.94-2.2-1.05-.29-.11-.51-.16-.72.16-.21.32-.83 1.05-1.02 1.27-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.89-1.78-2.21-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.99-2.37-.26-.62-.52-.53-.72-.54h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.1-1.12 2.68 0 1.58 1.15 3.1 1.31 3.32.16.21 2.27 3.47 5.5 4.87.77.33 1.37.53 1.84.68.77.24 1.47.21 2.03.13.62-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z" />
+                </svg>
+            </span>
+            <span class="whatsapp-text">Dúvidas sobre<br />como comprar?</span>
+            <span class="whatsapp-cta">Clique aqui e saiba como</span>
+        </a>
+    }
+
+    <footer class="site-footer">
+        <div class="sf-inner">
+            <div class="sf-info">                
+                @if (!string.IsNullOrWhiteSpace(Info.DadosEmpresa))
+                {
+                    <span class="sf-company-line">©@TituloAba @DateTime.Now.Year | Todos os direitos reservados</span>
+                    <span class="sf-company-line">@Info.DadosEmpresa</span>
+                }
+            </div>
+
+            <div class="sf-right">
+                <span class="sf-devby">Desenvolvido por:</span>
+                <img class="sf-logo" src="/Icones/LogoSW.png" alt="SW" />
+                <span class="sf-devby">Software Informática - (31)3478-2200</span>
+            </div>
+        </div>
+    </footer>
+</div>
+
+@code {
+    sealed class HeaderForm { public string? Nome { get; set; } }
+
+    sealed class LojaInfo
+    {
+        public string? HorarioFuncionamento { get; set; }
+        public string? Telefone { get; set; }
+        public string? Email { get; set; }
+        public string? WhatsApp { get; set; }
+        public string? CNPJ { get; set; }
+        public string? Endereco { get; set; }
+        public string? RazaoSocial { get; set; }
+
+        public string DadosEmpresa
+        {
+            get
+            {
+                var partes = new List<string>();
+
+                if (!string.IsNullOrWhiteSpace(RazaoSocial))
+                    partes.Add(RazaoSocial);
+
+                if (!string.IsNullOrWhiteSpace(CNPJ))
+                    partes.Add($"CNPJ: {CNPJ}");
+
+                if (!string.IsNullOrWhiteSpace(Endereco))
+                    partes.Add(Endereco);
+
+                return string.Join(" | ", partes);
+            }
+        }
+    }
+
+    HeaderForm form = new();
+    LoginVm loginVm = new();
+    RegisterVm registerVm = new();
+    EditContext registerEditContext = default!;
+    ValidationMessageStore registerValidationStore = default!;
+
+    bool showMenu;
+    bool showCategorias;
+    bool showAuthFlyout;
+    bool loginLoading;
+    bool registerLoading;
+    bool mostrarSenhaFlyout;
+    bool mostrarSenhaCadastroFlyout;
+    bool mostrarConfirmarCadastroFlyout;
+
+    string firstName = "Usuário";
+    string? loginError;
+    string? registerError;
+    string? registerSuccess;
+    int CartCount;
+
+    AuthFlyoutMode authFlyoutMode = AuthFlyoutMode.Login;
+
+    enum AuthFlyoutMode
+    {
+        Login,
+        Cadastro
+    }
+
+    List<GrupoProduto> grupos = new();
+    List<GrupoProduto> gruposTopo = new();
+    List<SubGrupoProduto> subgrupos = new();
+    List<SubGrupoProduto> subgruposDoGrupo = new();
+
+    string? selectedGpCod;
+    string? selectedSpCod;
+    string? selectedCatText;
+    bool categoriasAbertasPorHover;
+
+    // "openGpCod" = grupo atualmente “em preview” (hover/expand) para mostrar subcategorias
+    string? openGpCod;
+
+    // mobile detection simples (sem JS): usa breakpoint pelo tamanho de tela via OnAfterRender + JS (matchMedia)
+    //bool IsMobile;
+
+    string logoUrl = "/imagens/Logo.png";
+    string TituloAba => Config["Loja:TituloAba"] ?? "CatalogoProdutosBlazor";
+    string MensagemTopoHeader => Config["Loja:MensagemTopoHeader"] ?? "Venda para CNPJ com Inscrição Estadual - Pedido mínimo do site R$ 1000,00";
+    string WhatsAppUrl => BuildWhatsAppUrl(Info.WhatsApp);
+    LojaInfo Info = new();
+    private string? _toastMsg;
+    private CancellationTokenSource? _toastCts;
+    private CancellationTokenSource? _categoriasHoverCloseCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        registerEditContext = new EditContext(registerVm);
+        registerValidationStore = new ValidationMessageStore(registerEditContext);
+        registerEditContext.OnFieldChanged += HandleRegisterFieldChanged;
+
+        // Loja info
+        var horario = Config["Loja:HorarioFuncionamento"] ?? string.Empty;
+        var telefone = Config["Loja:Telefone"] ?? string.Empty;
+        var email = Config["Loja:Email"] ?? string.Empty;
+        var whatsapp = Config["Loja:WhatsApp"] ?? string.Empty;
+        var cnpj = Config["Loja:CNPJ"] ?? string.Empty;
+        var endereco = GetConfigValue("Loja:Endereco", "Loja:Endereço") ?? string.Empty;
+        var razaoSocial = GetConfigValue("Loja:RazaoSocial", "Loja:RazãoSocial", "Loja:Razão Social", "Loja:Razao Social") ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(horario) ||
+           !string.IsNullOrWhiteSpace(telefone) ||
+           !string.IsNullOrWhiteSpace(email) ||
+           !string.IsNullOrWhiteSpace(whatsapp) ||
+           !string.IsNullOrWhiteSpace(cnpj) ||
+           !string.IsNullOrWhiteSpace(endereco) ||
+           !string.IsNullOrWhiteSpace(razaoSocial))
+        {
+            Info = new LojaInfo
+            {
+                HorarioFuncionamento = horario,
+                Telefone = telefone,
+                Email = email,
+                WhatsApp = whatsapp,
+                CNPJ = cnpj,
+                Endereco = endereco,
+                RazaoSocial = razaoSocial
+            };
+        }
+
+        // Logo (cache-busting)
+        var folder = Config["ImageFolderPath"];
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+            folder = Path.Combine(Env.WebRootPath, "uploads");
+
+        var path = Path.Combine(folder, "Logo.png");
+        if (File.Exists(path))
+        {
+            var ver = File.GetLastWriteTimeUtc(path).Ticks;
+            logoUrl = $"/imagens/Logo.png?v={ver}";
+        }
+
+        CartState.OnChange += HandleCartChanged;
+
+        // Nome do usuário (quando autenticado)
+        try
+        {
+            var st = await AuthState.GetAuthenticationStateAsync();
+            var nome = st.User.Identity?.Name ?? UserCtx.Nome();
+            if (!string.IsNullOrWhiteSpace(nome))
+                firstName = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        }
+        catch { }
+
+        await CarregarMenuCategoriasAsync();
+        AplicarSelecaoDaUrl();
+
+        // abre (preview) o grupo selecionado inicialmente (se houver)
+        openGpCod = selectedGpCod;
+        RecarregarSubgruposDoOpenGp();
+
+        if (UserCtx.IsAuthenticated())
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await CartState.RefreshAsync();
+                await AtualizarBadgeCarrinho();
+                StateHasChanged();
+            });
+        }
+    }
+
+    string? GetConfigValue(params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            var value = Config[key];
+            if (!string.IsNullOrWhiteSpace(value))
+                return value;
+        }
+
+        return null;
+    }
+
+    string BuildWhatsAppUrl(string? telefone)
+    {
+        var digits = new string((telefone ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (digits.Length == 0)
+            return string.Empty;
+
+        if (!digits.StartsWith("55", StringComparison.Ordinal) && digits.Length <= 11)
+            digits = $"55{digits}";
+
+        var mensagem = Uri.EscapeDataString("Olá, tenho dúvidas sobre como comprar.");
+        return $"https://wa.me/{digits}?text={mensagem}";
+    }
+    private void HandleCartChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await AtualizarBadgeCarrinho();
+            StateHasChanged();
+        });
+    }
+    // protected override async Task OnAfterRenderAsync(bool firstRender)
+    // {
+    //     if (firstRender)
+    //     {
+    //         try
+    //         {
+    //             // precisa existir ui.setScrollLock no seu js; aqui usamos só matchMedia
+    //             IsMobile = await JS.InvokeAsync<bool>("eval", "(window.matchMedia && window.matchMedia('(max-width: 600px)').matches) === true");
+    //             StateHasChanged();
+    //         }
+    //         catch
+    //         {
+    //             IsMobile = false;
+    //         }
+    //     }
+    // }
+
+    async Task CarregarMenuCategoriasAsync()
+    {
+        try
+        {
+            // Produtos válidos + vínculos de grupo em uma única consulta no banco.
+            var usadosValidos = await (
+                from v in _context.VProdutoGpTodos.AsNoTracking()
+                join p in _context.Products.AsNoTracking()
+                    on v.PR_COD equals p.PR_COD
+                where
+                    v.GP_COD != null && v.GP_COD != "" &&
+                    v.PR_COD != null && v.PR_COD != "" &&
+                    p.PR_SAI_TAB == "S" &&
+                    p.VD_VENDIDO == "S" &&
+                    p.VD_WEB_EXIBIR == "S"
+                select new
+                {
+                    PR = v.PR_COD,
+                    GP = v.GP_COD!,
+                    SP = v.SP_COD
+                })
+                .Distinct()
+                .ToListAsync();
+
+            var usadosNormalizados = usadosValidos
+                .Select(v => new
+                {
+                    PR = v.PR.Trim(),
+                    GP = v.GP.Trim(),
+                    SP = string.IsNullOrWhiteSpace(v.SP) ? null : v.SP.Trim()
+                })
+                .ToList();
+
+            // 3) Grupos usados
+            var gpsUsados = usadosNormalizados
+                .Where(x => !string.IsNullOrWhiteSpace(x.GP))
+                .Select(x => x.GP)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // 4) Pares usados (GP + SP)
+            var paresUsados = usadosNormalizados
+                .Where(x => !string.IsNullOrWhiteSpace(x.GP) && !string.IsNullOrWhiteSpace(x.SP))
+                .Select(x => (GP: x.GP, SP: x.SP!))
+                .Distinct()
+                .ToHashSet();
+
+            var qtdProdutosPorGrupo = usadosNormalizados
+                .GroupBy(x => x.GP, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(x => x.PR).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                    StringComparer.OrdinalIgnoreCase);
+
+            // 5) Grupos: só os que têm pelo menos um produto válido
+            grupos = await _context.GruposProduto
+                .AsNoTracking()
+                .Where(g => gpsUsados.Contains(g.GP_COD.Trim()))
+                .OrderBy(g => g.GP_DESCRICAO)
+                .ToListAsync();
+
+            gruposTopo = grupos
+                .OrderByDescending(g => qtdProdutosPorGrupo.TryGetValue(g.GP_COD.Trim(), out var qtd) ? qtd : 0)
+                .ThenBy(g => g.GP_DESCRICAO)
+                .Take(6)
+                .ToList();
+
+            // 6) Subgrupos: só os que têm pelo menos um produto válido
+            var todosSub = await _context.SubGruposProduto
+                .AsNoTracking()
+                .OrderBy(s => s.GP_COD)
+                .ThenBy(s => s.SP_DESCRICAO)
+                .ToListAsync();
+
+            subgrupos = todosSub
+                .Where(s =>
+                    !string.IsNullOrWhiteSpace(s.GP_COD) &&
+                    !string.IsNullOrWhiteSpace(s.SP_COD) &&
+                    paresUsados.Contains((s.GP_COD.Trim(), s.SP_COD.Trim())))
+                .ToList();
+        }
+        catch
+        {
+            grupos = new();
+            gruposTopo = new();
+            subgrupos = new();
+        }
+    }
+
+    void AplicarSelecaoDaUrl()
+    {
+        try
+        {
+            var uri = Nav.ToAbsoluteUri(Nav.Uri);
+            var qs = QueryHelpers.ParseQuery(uri.Query);
+
+            selectedGpCod = qs.TryGetValue("gp", out var gp) ? gp.ToString()?.Trim() : null;
+            selectedSpCod = qs.TryGetValue("sp", out var sp) ? sp.ToString()?.Trim() : null;
+
+            selectedCatText = null;
+            if (!string.IsNullOrWhiteSpace(selectedGpCod))
+            {
+                var g = grupos.FirstOrDefault(x => string.Equals(x.GP_COD, selectedGpCod, StringComparison.OrdinalIgnoreCase));
+                if (g != null)
+                {
+                    selectedCatText = g.GP_DESCRICAO;
+
+                    if (!string.IsNullOrWhiteSpace(selectedSpCod))
+                    {
+                        var s = subgrupos.FirstOrDefault(x =>
+                            string.Equals(x.GP_COD, selectedGpCod, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(x.SP_COD, selectedSpCod, StringComparison.OrdinalIgnoreCase));
+
+                        if (s != null)
+                            selectedCatText = $"{g.GP_DESCRICAO} > {s.SP_DESCRICAO}";
+                    }
+                }
+            }
+        }
+        catch
+        {
+            selectedGpCod = null;
+            selectedSpCod = null;
+            selectedCatText = null;
+        }
+    }
+
+    void RecarregarSubgruposDoOpenGp()
+    {
+        if (string.IsNullOrWhiteSpace(openGpCod))
+        {
+            subgruposDoGrupo = new();
+            return;
+        }
+
+        subgruposDoGrupo = subgrupos
+            .Where(x => string.Equals(x.GP_COD, openGpCod, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.SP_DESCRICAO)
+            .ToList();
+    }
+    bool ShowSubsColumn =>
+    !string.IsNullOrWhiteSpace(openGpCod) &&
+    subgruposDoGrupo is not null &&
+    subgruposDoGrupo.Count > 0;
+
+
+    bool GrupoTemSub(string? gpCod)
+    => !string.IsNullOrWhiteSpace(gpCod)
+       && subgrupos.Any(s => string.Equals(s.GP_COD?.Trim(), gpCod.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    bool IsGrupoSelecionado(string? gpCod)
+        => !string.IsNullOrWhiteSpace(gpCod)
+           && string.Equals(selectedGpCod, gpCod, StringComparison.OrdinalIgnoreCase)
+           && string.IsNullOrWhiteSpace(selectedSpCod);
+
+    void PreviewGrupo(string? gpCod)
+    {
+        if (string.IsNullOrWhiteSpace(gpCod)) return;
+
+        if (!GrupoTemSub(gpCod))
+        {
+            openGpCod = null;
+            subgruposDoGrupo = new();
+            return;
+        }
+
+        openGpCod = gpCod.Trim();
+        RecarregarSubgruposDoOpenGp();
+    }
+
+
+    void ToggleExpandGrupo(string? gpCod)
+    {
+        if (string.IsNullOrWhiteSpace(gpCod)) return;
+
+        // se clicar na setinha do mesmo grupo, fecha; senão abre esse
+        if (string.Equals(openGpCod, gpCod, StringComparison.OrdinalIgnoreCase))
+        {
+            openGpCod = null;
+            subgruposDoGrupo = new();
+        }
+        else
+        {
+            openGpCod = gpCod.Trim();
+            RecarregarSubgruposDoOpenGp();
+        }
+    }
+
+    private async void ShowToast(string msg)
+    {
+        _toastCts?.Cancel();
+        _toastCts = new CancellationTokenSource();
+
+        _toastMsg = msg;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(2200, _toastCts.Token);
+            _toastMsg = null;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch { }
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
+        CancelarFechamentoCategoriasPorHover();
+        CartState.OnChange -= HandleCartChanged;
+        registerEditContext.OnFieldChanged -= HandleRegisterFieldChanged;
+    }
+
+    
+
+    async Task AtualizarBadgeCarrinho()
+    {
+        try
+        {
+            if (!UserCtx.IsAuthenticated())
+            {
+                CartCount = 0;
+                return;
+            }
+
+            var vm = await Cart.ObterCarrinhoAsync();
+            CartCount = vm?.Itens?.Count ?? 0;
+        }
+        catch
+        {
+            CartCount = 0;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        showMenu = false;
+        AplicarSelecaoDaUrl();
+
+        // mantém o preview alinhado ao que está selecionado na URL
+        openGpCod = selectedGpCod;
+        RecarregarSubgruposDoOpenGp();
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    void CloseUserMenu() => showMenu = false;
+
+    async Task OpenLoginFlyout()
+    {
+        showMenu = false;
+        showAuthFlyout = true;
+        ShowLoginFlyout();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task OpenCadastroFlyout()
+    {
+        showMenu = false;
+        showAuthFlyout = true;
+        ShowCadastroFlyout();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    void ShowLoginFlyout()
+    {
+        authFlyoutMode = AuthFlyoutMode.Login;
+        loginError = null;
+        registerError = null;
+        registerSuccess = null;
+        registerLoading = false;
+    }
+
+    void ShowCadastroFlyout()
+    {
+        authFlyoutMode = AuthFlyoutMode.Cadastro;
+        loginError = null;
+        registerError = null;
+        registerSuccess = null;
+        loginLoading = false;
+        registerValidationStore.Clear();
+        registerEditContext.NotifyValidationStateChanged();
+    }
+
+    void CloseAuthFlyout()
+    {
+        showAuthFlyout = false;
+        loginError = null;
+        registerError = null;
+        registerSuccess = null;
+        loginLoading = false;
+        registerLoading = false;
+    }
+
+    void ToggleSenhaFlyout() => mostrarSenhaFlyout = !mostrarSenhaFlyout;
+    void ToggleSenhaCadastroFlyout() => mostrarSenhaCadastroFlyout = !mostrarSenhaCadastroFlyout;
+    void ToggleConfirmarCadastroFlyout() => mostrarConfirmarCadastroFlyout = !mostrarConfirmarCadastroFlyout;
+
+    void EsqueciSenha()
+    {
+        Toast.Show("Recuperação de senha ainda não está disponível. Entre em contato com a loja.", 4);
+    }
+
+    async Task EntrarPeloFlyout()
+    {
+        loginError = null;
+        loginLoading = true;
+
+        var (ok, msg, ticket) = await UsuarioSvc.ValidarLoginCriandoTicketAsync(loginVm);
+
+        if (!ok)
+        {
+            loginError = msg;
+            loginLoading = false;
+            return;
+        }
+
+        Nav.NavigateTo($"/auth/callback?ticket={ticket}", forceLoad: true);
+    }
+
+    async Task CadastrarPeloFlyout()
+    {
+        registerError = null;
+        registerSuccess = null;
+        registerLoading = true;
+        registerValidationStore.Clear();
+        NormalizarCnpjCadastro();
+        registerEditContext.NotifyValidationStateChanged();
+
+        var (ok, msg, ticket) = await UsuarioSvc.RegistrarCriandoTicketAsync(registerVm);
+
+        if (!ok)
+        {
+            registerError = msg;
+            AdicionarErroCadastroAoCampo(msg);
+            registerLoading = false;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ticket))
+        {
+            registerSuccess = msg ?? "Cadastro recebido. Sua conta ficará disponível após a aprovação da loja.";
+            registerVm = new RegisterVm();
+            registerEditContext.OnFieldChanged -= HandleRegisterFieldChanged;
+            registerEditContext = new EditContext(registerVm);
+            registerValidationStore = new ValidationMessageStore(registerEditContext);
+            registerEditContext.OnFieldChanged += HandleRegisterFieldChanged;
+            registerLoading = false;
+            return;
+        }
+
+        Nav.NavigateTo($"/auth/callback?ticket={ticket}", forceLoad: true);
+    }
+
+    void NormalizarCnpjCadastroInput(ChangeEventArgs e)
+    {
+        registerVm.CNPJ = e.Value?.ToString() ?? "";
+        NormalizarCnpjCadastro();
+    }
+
+    void NormalizarCnpjCadastroBlur() => NormalizarCnpjCadastro();
+
+    void NormalizarCnpjCadastro()
+    {
+        var normalizado = CnpjValidator.NormalizarCNPJAlpha(registerVm.CNPJ);
+        registerVm.CNPJ = string.IsNullOrWhiteSpace(normalizado)
+            ? new string((registerVm.CNPJ ?? "")
+                .Where(char.IsAsciiLetterOrDigit)
+                .Select(char.ToUpperInvariant)
+                .Take(14)
+                .ToArray())
+            : normalizado;
+    }
+
+    void HandleRegisterFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        registerValidationStore.Clear(e.FieldIdentifier);
+
+        if (e.FieldIdentifier.FieldName == nameof(RegisterVm.CNPJ))
+            NormalizarCnpjCadastro();
+
+        registerEditContext.NotifyValidationStateChanged();
+    }
+
+    void AdicionarErroCadastroAoCampo(string? msg)
+    {
+        if (string.IsNullOrWhiteSpace(msg))
+            return;
+
+        var fieldName = msg.Contains("CNPJ", StringComparison.OrdinalIgnoreCase)
+            ? nameof(RegisterVm.CNPJ)
+            : msg.Contains("e-mail", StringComparison.OrdinalIgnoreCase) || msg.Contains("email", StringComparison.OrdinalIgnoreCase)
+                ? nameof(RegisterVm.Email)
+                : null;
+
+        if (fieldName is null)
+            return;
+
+        registerValidationStore.Add(registerEditContext.Field(fieldName), msg);
+        registerEditContext.NotifyValidationStateChanged();
+    }
+
+    string DisplayCategoriaText =>
+        string.IsNullOrWhiteSpace(selectedCatText) ? "Categorias ▾" : $"{selectedCatText} ▾";
+
+    async Task ToggleCategorias()
+    {
+        showCategorias = !showCategorias;
+
+        // ao abrir, já foca no grupo selecionado (se existir)
+        if (showCategorias)
+        {
+            openGpCod = selectedGpCod;
+            RecarregarSubgruposDoOpenGp();
+        }
+
+        await JS.InvokeVoidAsync("ui.setScrollLock", showCategorias);
+    }
+
+    async Task FecharCategorias()
+    {
+        showCategorias = false;
+        categoriasAbertasPorHover = false;
+        await JS.InvokeVoidAsync("ui.setScrollLock", false);
+    }
+
+    void AbrirCategoriasPorHover()
+    {
+        CancelarFechamentoCategoriasPorHover();
+        categoriasAbertasPorHover = true;
+        showCategorias = true;
+
+        openGpCod = selectedGpCod;
+        RecarregarSubgruposDoOpenGp();
+    }
+
+    void ManterCategoriasAbertas()
+    {
+        CancelarFechamentoCategoriasPorHover();
+
+        if (categoriasAbertasPorHover)
+            showCategorias = true;
+    }
+
+    async Task AgendarFecharCategoriasPorHover()
+    {
+        if (!categoriasAbertasPorHover)
+            return;
+
+        CancelarFechamentoCategoriasPorHover();
+        _categoriasHoverCloseCts = new CancellationTokenSource();
+        var token = _categoriasHoverCloseCts.Token;
+
+        try
+        {
+            await Task.Delay(180, token);
+
+            if (token.IsCancellationRequested)
+                return;
+
+            showCategorias = false;
+            categoriasAbertasPorHover = false;
+            await JS.InvokeVoidAsync("ui.setScrollLock", false);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    void CancelarFechamentoCategoriasPorHover()
+    {
+        _categoriasHoverCloseCts?.Cancel();
+        _categoriasHoverCloseCts?.Dispose();
+        _categoriasHoverCloseCts = null;
+    }
+
+    async Task FecharCategoriasPorHover()
+    {
+        if (!categoriasAbertasPorHover)
+            return;
+
+        CancelarFechamentoCategoriasPorHover();
+        showCategorias = false;
+        categoriasAbertasPorHover = false;
+        await JS.InvokeVoidAsync("ui.setScrollLock", false);
+    }
+
+    async Task CloseOverlays()
+    {
+        CancelarFechamentoCategoriasPorHover();
+        showCategorias = false;
+        categoriasAbertasPorHover = false;
+        showMenu = false;
+        showAuthFlyout = false;
+        await JS.InvokeVoidAsync("ui.setScrollLock", false);
+    }
+
+    async Task LogoClick()
+    {
+        selectedGpCod = null;
+        selectedSpCod = null;
+        selectedCatText = null;
+        openGpCod = null;
+        form.Nome = null;
+
+        Nav.NavigateTo("/", replace: true);
+        await CloseOverlays();
+    }
+
+    async Task Pesquisar()
+    {
+        var q = form.Nome?.Trim();
+        if (string.IsNullOrWhiteSpace(q))
+            Nav.NavigateTo("/produtos", replace: true);
+        else
+            Nav.NavigateTo($"/produtos?q={Uri.EscapeDataString(q)}", replace: true);
+
+        await CloseOverlays();
+    }
+
+    async Task Limpar()
+    {
+        selectedGpCod = null;
+        selectedSpCod = null;
+        selectedCatText = null;
+        openGpCod = null;
+        form.Nome = null;
+
+        Nav.NavigateTo("/produtos", replace: true);
+        await CloseOverlays();
+    }
+
+    async Task DepartamentoPrincipalClick()
+    {
+        if (await IsMobileAsync())
+        {
+            await ToggleCategorias();
+            return;
+        }
+
+        await IrParaTodosProdutos();
+    }
+
+    async Task<bool> IsMobileAsync()
+    {
+        try
+        {
+            return await JS.InvokeAsync<bool>("eval", "window.matchMedia && window.matchMedia('(max-width: 600px)').matches");
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    async Task IrParaTodosProdutos()
+    {
+        selectedGpCod = null;
+        selectedSpCod = null;
+        selectedCatText = null;
+        openGpCod = null;
+        form.Nome = null;
+
+        Nav.NavigateTo("/produtos", replace: true);
+        await CloseOverlays();
+    }
+
+    async Task EscolherGrupo(string? gpCod)
+    {
+        selectedGpCod = string.IsNullOrWhiteSpace(gpCod) ? null : gpCod.Trim();
+        selectedSpCod = null;
+        form.Nome = null;
+
+        // ao selecionar grupo, se ele tem sub, deixamos “aberto” para facilitar escolher sub
+        openGpCod = GrupoTemSub(selectedGpCod) ? selectedGpCod : null;
+        RecarregarSubgruposDoOpenGp();
+
+        if (string.IsNullOrWhiteSpace(selectedGpCod))
+            Nav.NavigateTo("/produtos", replace: true);
+        else
+            Nav.NavigateTo($"/produtos?gp={Uri.EscapeDataString(selectedGpCod)}", replace: true);
+
+        await CloseOverlays();
+    }
+
+    async Task EscolherSubGrupo(string? spCod)
+    {
+        // Se o usuário clicou em subcategoria vindo de um "preview" (hover/setinha),
+        // garantimos que o gp selecionado seja o gp "aberto".
+        if (string.IsNullOrWhiteSpace(selectedGpCod))
+            selectedGpCod = openGpCod;
+
+        // Se o usuário estava com outro gp selecionado, mas abriu (preview) um gp diferente,
+        // seguimos o gp aberto ao clicar na subcategoria.
+        if (!string.IsNullOrWhiteSpace(openGpCod) &&
+            !string.Equals(selectedGpCod, openGpCod, StringComparison.OrdinalIgnoreCase))
+        {
+            selectedGpCod = openGpCod;
+            selectedSpCod = null; // reset antes de aplicar novo sp
+        }
+
+        selectedSpCod = string.IsNullOrWhiteSpace(spCod) ? null : spCod.Trim();
+        form.Nome = null;
+
+        if (string.IsNullOrWhiteSpace(selectedGpCod))
+        {
+            Nav.NavigateTo("/produtos", replace: true);
+        }
+        else if (string.IsNullOrWhiteSpace(selectedSpCod))
+        {
+            Nav.NavigateTo($"/produtos?gp={Uri.EscapeDataString(selectedGpCod)}", replace: true);
+        }
+        else
+        {
+            Nav.NavigateTo($"/produtos?gp={Uri.EscapeDataString(selectedGpCod)}&sp={Uri.EscapeDataString(selectedSpCod)}", replace: true);
+        }
+
+        await CloseOverlays();
+    }
+
+    void Sair()
+    {
+        showMenu = false;
+        Nav.NavigateTo("/logout", forceLoad: true);
+    }
+}

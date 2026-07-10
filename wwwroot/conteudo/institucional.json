@@ -1,0 +1,436 @@
+{
+  "paginas": [
+    {
+      "slug": "nossa-historia",
+      "grupo": "Empresa",
+      "titulo": "Nossa história",
+      "subtitulo": "53 anos de evolução, confiança e agilidade no mercado atacadista",
+      "secoes": [
+        {
+          "titulo": "Trajetória institucional e proposta de valor",
+          "paragrafos": [
+            "Fundada em 1973, A Popular surgiu como um armarinho, oferecendo produtos que caíram em desuso, como bob para cabelo e pentes de bolso. Com o tempo, a empresa transitou do armarinho para o material escolar e escritório. Uma oportunidade foi identificada e o caminho ficou claro. Aquela decisão transformou o negócio: o armarinho ficou para trás, e o material escolar e escritório se tornou o futuro.",
+            "A Popular cresceu ao longo dos anos e se transformou em um atacado especializado, com um mix completo de mais de 10 mil itens em estoque. Os clientes encontram tudo em um único lugar, desde lápis até brinquedos didáticos, com produtos à pronta entrega, sem esperar por reposição.",
+            "A empresa sempre buscou inovar, investindo em uma estrutura física confortável e processos ágeis que reduzem ao máximo o tempo de compra. Porque o tempo do cliente vale, ele gasta menos tempo na loja e mais tempo fazendo seu negócio crescer.",
+            "Hoje, A Popular está mais perto do cliente. Não é preciso mais viajar para fazer o pedido: tudo acontece online, em minutos. A coleta é flexível, dentro do horário de funcionamente, tornando a experiência de compra mais ágil e prática.",
+            "Novas ferramentas, novos produtos, novos processos. Mas com o mesmo princípio que sempre guiou a empresa: confiança, variedade e agilidade. A Popular cresce porque empresas como a sua confiam nela há 53 anos."
+          ]
+        }
+      ],
+      "chamada": "Cadastre-se e comece a comprar agora.",
+      "botaoTexto": "Quero me cadastrar agora",
+      "botaoUrl": "/institucional/como-comprar"
+    },
+    {
+      "slug": "como-comprar",
+      "grupo": "Empresa",
+      "titulo": "Como comprar",
+      "subtitulo": "Fluxo de cadastro, pedido, pagamento e coleta para clientes.",
+      "secoes": [
+        {
+          "titulo": "Introdução ao processo de compra",
+          "paragrafos": [
+            "Este documento descreve as etapas sequenciais para a aquisição de mercadorias na A Popular Atacadista. O fluxo foi desenhado para garantir agilidade operacional, segurança jurídica e total transparência em todas as fases, desde o registro inicial até a retirada física dos produtos em nossa unidade."
+          ]
+        },
+        {
+          "titulo": "Passo 1: Cadastro de cliente",
+          "paragrafos": [
+            "Preencha o formulário eletrônico oficial com os dados cadastrais da sua empresa, como CNPJ, Inscrição Estadual e informações de contato do comprador responsável. O envio é processado imediatamente."
+          ]
+        },
+        {
+          "titulo": "Passo 2: Aprovação e liberação",
+          "paragrafos": [
+            "Nossa equipe analisará as informações fornecidas para validar a conformidade. Em até 24 horas úteis, você receberá por e-mail as credenciais de login e senha."
+          ]
+        },
+        {
+          "titulo": "Passo 3: Acesso e formalização do pedido",
+          "paragrafos": [
+            "Acesse a plataforma com seu login ativo, navegue pelo catálogo e selecione os produtos e quantidades desejadas. Para comprar, é necessário ter login homologado e conta ativa."
+          ]
+        },
+        {
+          "titulo": "Passo 4: Separação e logística interna",
+          "paragrafos": [
+            "Após a confirmação do pedido, a equipe de logística inicia a separação física dos itens. Em fluxo normal, o prazo é de até 5 horas após a confirmação.",
+            "Em períodos de pico, exclusivamente nos meses de dezembro, janeiro, fevereiro e março, o prazo de separação pode chegar a até 32 horas."
+          ]
+        },
+        {
+          "titulo": "Passo 5: Tratativa de ocorrências",
+          "paragrafos": [
+            "Caso algum item não esteja disponível em estoque no momento da separação, apresentaremos opções de substituição por produtos de especificações similares. O comprador poderá aceitar a substituição sugerida ou solicitar a exclusão do item."
+          ]
+        },
+        {
+          "titulo": "Passo 6: Pagamento e faturamento",
+          "paragrafos": [
+            "Realize o pagamento antes da coleta via link de pagamento ou PIX, ou no momento da coleta. Pagamentos no momento da coleta estão sujeitos a filas para efetuar o pagamento."
+          ]
+        },
+        {
+          "titulo": "Passo 7: Coleta de mercadorias",
+          "paragrafos": [
+            "Consulte o status do pedido na plataforma. Assim que estiver como \"Pronto para Coleta\", dirija-se à nossa unidade física para a retirada das mercadorias portando o número do pedido.",
+            "Local: Avenida do Contorno, 672, Centro, Belo Horizonte/MG.",
+            "Horário de funcionamento: segunda a sexta-feira, das 08:00 às 17:30; sábados, das 08:00 às 11:30."
+          ]
+        }
+      ],
+      "chamada": "Impulsione o seu estoque com as melhores condições do mercado.",
+      "botaoTexto": "Quero me cadastrar agora",
+      "botaoUrl": "/institucional/como-comprar"
+    },
+    {
+      "slug": "pagamentos",
+      "grupo": "Empresa",
+      "titulo": "Políticas de pagamento e faturamento",
+      "subtitulo": "Guia de procedimentos para clientes B2B",
+      "secoes": [
+        {
+          "titulo": "Formas de pagamento",
+          "paragrafos": [
+            "A Popular Atacadista oferece modalidades de pagamento estruturadas para garantir a segurança da transação e a agilidade na liberação dos pedidos."
+          ]
+        },
+        {
+          "titulo": "PIX",
+          "paragrafos": [
+            "Modalidade mais ágil, ideal para clientes que buscam prioridade máxima na separação e disponibilidade imediata para coleta. Após a finalização do pedido, a chave PIX será enviada por e-mail ou WhatsApp.",
+            "O cliente deve encaminhar o comprovante de pagamento para os canais oficiais de atendimento. O pedido é encaminhado para separação imediatamente após a quitação."
+          ]
+        },
+        {
+          "titulo": "Link de pagamento",
+          "paragrafos": [
+            "Modalidade voltada para clientes que optam pelo parcelamento da compra em cartão de crédito. O parcelamento pode ser feito em até 4 vezes sem juros, respeitando o valor mínimo de R$ 500,00 por parcela.",
+            "Um link de pagamento seguro será gerado e enviado por e-mail ou WhatsApp. O pedido segue para separação assim que a operadora do cartão emitir a aprovação automática."
+          ]
+        },
+        {
+          "titulo": "Dinheiro na coleta",
+          "paragrafos": [
+            "Opção disponível para clientes locais que preferem realizar o acerto financeiro presencialmente. O pagamento é realizado no caixa antes da retirada da mercadoria.",
+            "Pagamentos efetuados no ato da coleta estão sujeitos a filas. Para pedidos realizados via catálogo online, aceitamos exclusivamente as modalidades informadas nesta política."
+          ]
+        },
+        {
+          "titulo": "Faturamento e nota fiscal",
+          "paragrafos": [
+            "Todas as operações de venda são documentadas por Nota Fiscal Eletrônica. A nota fiscal é emitida exclusivamente após a confirmação do pagamento.",
+            "Os dados para emissão, como CNPJ, Inscrição Estadual e endereço comercial, são extraídos diretamente do cadastro inicial realizado pelo cliente.",
+            "Não é permitida a emissão de nota fiscal para CNPJ distinto do cadastro que originou o pedido. Caso haja necessidade de alteração de dados, ela deve ser solicitada e validada antes da finalização do pedido.",
+            "Cada pedido gera uma nota fiscal única, enviada automaticamente para o e-mail cadastrado em PDF e XML."
+          ]
+        },
+        {
+          "titulo": "Perguntas rápidas",
+          "paragrafos": [
+            "Posso emitir a NF com outro CNPJ? Não. A nota fiscal é vinculada ao cadastro do comprador.",
+            "Quanto tempo leva para a NF ser emitida? A emissão ocorre em poucos minutos após a confirmação do pagamento.",
+            "Preciso de cópia impressa para coletar? Não é obrigatório. A nota fiscal eletrônica é válida digitalmente."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "privacidade",
+      "grupo": "Empresa",
+      "titulo": "Políticas de privacidade",
+      "subtitulo": "Conteúdo em preparação",
+      "secoes": [
+        {
+          "titulo": "Em breve",
+          "paragrafos": [
+            "Esta política ainda será publicada. Enquanto isso, para dúvidas formais sobre dados cadastrais, entre em contato com nossos canais oficiais de atendimento."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "devolucao-troca",
+      "grupo": "Serviços",
+      "titulo": "Devolução e troca",
+      "subtitulo": "Diretrizes de conformidade fiscal e operacional para clientes B2B",
+      "secoes": [
+        {
+          "titulo": "Princípios gerais",
+          "paragrafos": [
+            "A Política de Devolução e Troca da A Popular Atacadista aplica-se exclusivamente a clientes cadastrados como Pessoa Jurídica (CNPJ), visando assegurar a integridade fiscal e a eficiência logística de ambas as partes."
+          ]
+        },
+        {
+          "titulo": "Prazos para devolução ou troca",
+          "paragrafos": [
+            "Defeito de fabricação: até 7 dias corridos contados da data da coleta, com formalização da ocorrência via plataforma ou e-mail, anexando fotos e descrição detalhada.",
+            "Arrependimento: até 7 dias corridos contados da data da coleta. O produto deve estar íntegro, sem indícios de uso e em sua embalagem original. Esta modalidade não se aplica a itens promocionais, personalizados ou com embalagem violada.",
+            "Divergência de pedido: até 5 dias úteis contados da data da entrega. Caso os itens entregues não correspondam ao pedido faturado, a devolução será processada com reembolso integral ou troca imediata, conforme disponibilidade de estoque."
+          ]
+        },
+        {
+          "titulo": "Processo de devolução e fluxo fiscal",
+          "paragrafos": [
+            "O cliente deve abrir o chamado via e-mail informando o número do pedido, motivo da solicitação e evidências fotográficas. A Popular responderá em até 2 dias úteis.",
+            "Após a aprovação da solicitação, o cliente receberá o código da devolução e as instruções para emissão da Nota Fiscal de Devolução.",
+            "O cliente deve gerar um espelho da NFe de devolução referenciando obrigatoriamente a NF original e a descrição exata dos itens com valores e impostos. O espelho deve ser enviado para análise fiscal.",
+            "Somente após a aprovação do espelho, o cliente deve emitir a Nota Fiscal de Devolução oficial e enviar XML/PDF para a equipe.",
+            "Com a NF emitida, o cliente deve comparecer ao local de retirada do produto para a devolução da mercadoria. Após conferência física e fiscal, o crédito ou troca será processado em até 5 dias úteis."
+          ]
+        },
+        {
+          "titulo": "Condições de aceitação",
+          "paragrafos": [
+            "São aceitos produtos com defeito fabril, divergências de pedido ou arrependimento dentro das normas citadas.",
+            "Não são aceitos produtos com danos por manuseio inadequado, itens fora da embalagem original, devoluções sem código ou mercadorias desacompanhadas de Nota Fiscal de Devolução aprovada."
+          ]
+        },
+        {
+          "titulo": "Reembolso e crédito",
+          "paragrafos": [
+            "A modalidade padrão de ressarcimento é o crédito para compras futuras, sem prazo de validade. Reembolsos financeiros são tratados como exceção e dependem de análise da diretoria financeira."
+          ]
+        }
+      ]
+    }
+  ],
+  "faqCategorias": [
+    {
+      "slug": "cadastro",
+      "titulo": "Cadastro e acesso",
+      "perguntas": [
+        {
+          "pergunta": "Como faço meu cadastro na A Popular?",
+          "resposta": "O cadastro deve ser realizado diretamente em nossa plataforma através do formulário eletrônico. É necessário informar os dados da Pessoa Jurídica e os dados de contato do comprador responsável."
+        },
+        {
+          "pergunta": "Quanto tempo leva para minha aprovação?",
+          "resposta": "O prazo para análise cadastral e homologação do perfil atacadista é de até 24 horas úteis. Após a aprovação, as credenciais de acesso serão enviadas para o e-mail cadastrado."
+        },
+        {
+          "pergunta": "Posso usar o cadastro de outra empresa para comprar?",
+          "resposta": "Não. Por questões fiscais e de segurança, o cadastro é intransferível e vinculado exclusivamente ao CNPJ registrado."
+        },
+        {
+          "pergunta": "Meu login expirou ou esqueci minha senha. Como recupero?",
+          "resposta": "Utilize a opção \"Esqueci minha senha\" na tela de login da plataforma. Um link de redefinição será enviado para o e-mail de cadastro."
+        },
+        {
+          "pergunta": "E se eu errar meus dados cadastrais?",
+          "resposta": "Caso identifique erros, entre em contato com nosso suporte antes de finalizar qualquer pedido. A Nota Fiscal será emitida com os dados constantes no sistema; não realizamos alterações de dados fiscais após a emissão do documento."
+        }
+      ]
+    },
+    {
+      "slug": "pedidos",
+      "titulo": "Pedidos e catálogo",
+      "perguntas": [
+        {
+          "pergunta": "Como faço um pedido?",
+          "resposta": "Com o login ativo, navegue pelo catálogo digital, selecione os itens e quantidades desejadas e finalize. O sistema reserva os itens automaticamente e encaminha para a equipe de separação."
+        },
+        {
+          "pergunta": "Qual é o valor mínimo de compra?",
+          "resposta": "O valor mínimo para faturamento atacadista é de R$ 1.000,00 na primeira compra."
+        },
+        {
+          "pergunta": "Os preços no catálogo são finais?",
+          "resposta": "Sim. Os valores exibidos já contemplam as condições comerciais para o perfil B2B."
+        },
+        {
+          "pergunta": "Posso fazer pedido por telefone ou WhatsApp?",
+          "resposta": "Para garantir a precisão do estoque e a agilidade na separação, os pedidos devem ser realizados prioritariamente via plataforma. O WhatsApp é destinado a suporte, dúvidas técnicas e auxílio no processo."
+        },
+        {
+          "pergunta": "O que fazer se um produto não está disponível no catálogo?",
+          "resposta": "Caso não encontre um item específico, entre em contato com nossa equipe. Podemos verificar a previsão de reposição ou sugerir itens similares para substituição imediata."
+        }
+      ]
+    },
+    {
+      "slug": "coleta",
+      "titulo": "Prazos e coleta",
+      "perguntas": [
+        {
+          "pergunta": "Quanto tempo leva para meu pedido ficar pronto?",
+          "resposta": "Em períodos normais, o prazo de separação é de até 5 horas. Durante dezembro, janeiro, fevereiro e março, o prazo pode chegar a até 32 horas."
+        },
+        {
+          "pergunta": "Como sou notificado quando o pedido está pronto?",
+          "resposta": "O status do pedido será atualizado para \"Pronto para Coleta\" diretamente na plataforma."
+        },
+        {
+          "pergunta": "Qual é o horário de coleta?",
+          "resposta": "As coletas podem ser realizadas de segunda a sexta-feira, das 08h00 às 17h30, e aos sábados, das 08h00 às 11h30."
+        },
+        {
+          "pergunta": "Qual é o endereço de coleta?",
+          "resposta": "A retirada deve ser feita na Avenida do Contorno, 672, Centro, Belo Horizonte/MG."
+        },
+        {
+          "pergunta": "Posso coletar em outro dia se não conseguir na data prevista?",
+          "resposta": "Sim. O pedido permanecerá disponível para retirada por um período determinado. Caso a coleta não ocorra em tempo hábil, o pedido poderá ser cancelado e os itens retornarão ao estoque."
+        }
+      ]
+    },
+    {
+      "slug": "pagamento",
+      "titulo": "Formas de pagamento",
+      "perguntas": [
+        {
+          "pergunta": "Quais são as formas de pagamento?",
+          "resposta": "Aceitamos PIX, link de pagamento para cartão de crédito e dinheiro diretamente no ato da coleta."
+        },
+        {
+          "pergunta": "Como funciona o parcelamento no cartão?",
+          "resposta": "O parcelamento é realizado via link de pagamento, podendo ser feito em até 4 vezes sem juros, desde que respeitado o valor mínimo por parcela."
+        },
+        {
+          "pergunta": "Qual é o valor mínimo para parcelar?",
+          "resposta": "O valor mínimo é de R$ 500,00 por parcela."
+        },
+        {
+          "pergunta": "Posso pagar na coleta?",
+          "resposta": "Sim, o pagamento pode ser feito em dinheiro no ato da retirada. Para agilizar o processo e evitar filas, recomendamos pagamento antecipado via PIX ou link."
+        },
+        {
+          "pergunta": "PIX é seguro?",
+          "resposta": "Sim. O pagamento via PIX é instantâneo e seguro. Para a quitação do pedido, é obrigatório o envio do comprovante de transação para nossa equipe financeira."
+        },
+        {
+          "pergunta": "Não aparece meu pagamento. O que faço?",
+          "resposta": "Caso tenha realizado o pagamento e o status não tenha sido alterado, envie o comprovante imediatamente via WhatsApp para que nossa equipe financeira realize a baixa."
+        },
+        {
+          "pergunta": "Vocês aceitam outras formas de pagamento?",
+          "resposta": "Para pedidos realizados via catálogo online, aceitamos exclusivamente PIX, link de pagamento para cartão de crédito e dinheiro na coleta. Não aceitamos boletos ou faturamento a prazo para novos cadastros sem análise de crédito prévia."
+        }
+      ]
+    },
+    {
+      "slug": "faturamento",
+      "titulo": "Faturamento e nota fiscal",
+      "perguntas": [
+        {
+          "pergunta": "Quando recebo a Nota Fiscal?",
+          "resposta": "A Nota Fiscal Eletrônica é emitida imediatamente após a confirmação do pagamento do pedido."
+        },
+        {
+          "pergunta": "Posso emitir a NF para outro CNPJ?",
+          "resposta": "Não. A nota fiscal deve corresponder obrigatoriamente ao CNPJ que realizou a compra na plataforma."
+        },
+        {
+          "pergunta": "Preciso de cópia impressa da NF?",
+          "resposta": "O arquivo XML e o DANFE em PDF são enviados para o e-mail cadastrado. Para a coleta, basta apresentar o documento em formato digital ou o número do pedido."
+        },
+        {
+          "pergunta": "Os dados da NF são fixos ou posso alterá-los?",
+          "resposta": "A NF-e é emitida rigorosamente com os dados informados no cadastro. Não é possível alterar o destinatário após a emissão do documento."
+        },
+        {
+          "pergunta": "Quanto tempo leva para a NF ser emitida?",
+          "resposta": "O processo é automatizado e ocorre em poucos minutos após a validação financeira do pagamento."
+        },
+        {
+          "pergunta": "A NF contempla todos os itens do pedido?",
+          "resposta": "Sim. Todos os itens vendidos e entregues constarão detalhadamente na Nota Fiscal, garantindo a procedência e legalidade da mercadoria."
+        }
+      ]
+    },
+    {
+      "slug": "devolucoes",
+      "titulo": "Devolução e troca",
+      "perguntas": [
+        {
+          "pergunta": "Posso devolver um produto?",
+          "resposta": "Sim, desde que respeitadas as condições de integridade do produto e os prazos para defeito de fabricação, arrependimento ou divergência de pedido."
+        },
+        {
+          "pergunta": "Qual é o prazo para devolver?",
+          "resposta": "Até 7 dias corridos para defeitos ou arrependimento, e 5 dias úteis para divergências de itens, contados a partir da data de coleta."
+        },
+        {
+          "pergunta": "A NF de devolução é obrigatória?",
+          "resposta": "Sim. Por sermos um atacado B2B, toda movimentação de retorno de mercadoria exige a emissão de Nota Fiscal de Devolução por parte do cliente."
+        },
+        {
+          "pergunta": "Quanto tempo leva para receber o crédito?",
+          "resposta": "Após a chegada e conferência da mercadoria em nosso estoque, o crédito é liberado em até 5 dias úteis."
+        },
+        {
+          "pergunta": "Quais produtos posso devolver?",
+          "resposta": "Produtos com defeito comprovado de fábrica ou itens entregues em desacordo com o pedido, desde que estejam em suas embalagens originais e sem sinais de uso."
+        },
+        {
+          "pergunta": "O que NÃO posso devolver?",
+          "resposta": "Produtos com embalagens violadas, itens danificados por mau uso, produtos de promoções específicas de queima de estoque ou itens fora do prazo de garantia."
+        },
+        {
+          "pergunta": "Como começo o processo de devolução?",
+          "resposta": "A solicitação deve ser aberta via plataforma ou e-mail, contendo o número do pedido, motivo detalhado e fotos do produto."
+        },
+        {
+          "pergunta": "Quem emite a NF de devolução?",
+          "resposta": "A emissão é de responsabilidade do cliente comprador, utilizando os dados fiscais da A Popular Atacadista como destinatário."
+        },
+        {
+          "pergunta": "Como funciona o fluxo de NF de devolução?",
+          "resposta": "O processo segue estes passos: solicitação e geração do código de devolução; geração do espelho da NF pelo cliente; envio para análise; aprovação pela A Popular; emissão definitiva da NF-e pelo cliente; entrega da mercadoria acompanhada da NF-e aprovada; conferência física e processamento da troca ou crédito."
+        },
+        {
+          "pergunta": "Posso devolver o produto sem enviar a NF antes?",
+          "resposta": "Não. A mercadoria não será aceita em nosso recebimento sem a prévia aprovação do espelho fiscal e a respectiva nota fiscal emitida corretamente."
+        },
+        {
+          "pergunta": "Recebo o dinheiro de volta ou crédito para compras futuras?",
+          "resposta": "A modalidade padrão é a concessão de crédito para compras futuras. Reembolsos em conta são analisados apenas em casos excepcionais."
+        }
+      ]
+    },
+    {
+      "slug": "suporte",
+      "titulo": "Problemas e suporte",
+      "perguntas": [
+        {
+          "pergunta": "Um item chegou defeituoso. O que faço?",
+          "resposta": "Fotografe o item e a embalagem e abra um chamado imediatamente na plataforma. Nossa equipe avaliará o defeito para autorizar a troca."
+        },
+        {
+          "pergunta": "Recebi itens diferentes do que pedi.",
+          "resposta": "Notifique-nos em até 5 dias úteis. Faremos a conferência com o checkout de separação e providenciaremos a substituição correta."
+        },
+        {
+          "pergunta": "Como faço para falar com suporte?",
+          "resposta": "Utilize nossos canais oficiais: WhatsApp para urgências e e-mail para questões formais e fiscais."
+        },
+        {
+          "pergunta": "Qual é o horário de atendimento?",
+          "resposta": "Nosso suporte opera das 8:30 às 17:30, de segunda a sexta."
+        },
+        {
+          "pergunta": "Meu pedido está atrasado. O que fazer?",
+          "resposta": "Verifique o status na plataforma. Se o prazo de 5 horas, ou 32 horas em períodos de pico, foi excedido, entre em contato informando o número do pedido para priorização."
+        }
+      ]
+    },
+    {
+      "slug": "sobre",
+      "titulo": "Sobre A Popular",
+      "perguntas": [
+        {
+          "pergunta": "Há quanto tempo A Popular existe?",
+          "resposta": "Fundada em 1973, A Popular possui mais de 50 anos de tradição e experiência no mercado atacadista de Minas Gerais."
+        },
+        {
+          "pergunta": "Qual é o diferencial da A Popular?",
+          "resposta": "Unimos a tradição de um mix completo de produtos com a inovação de processos, focando sempre na economia de tempo e eficiência para o lojista."
+        },
+        {
+          "pergunta": "Vocês fazem entregas em casa?",
+          "resposta": "Não efetuamos entregas. As mercadorias devem ser retiradas em loja."
+        }
+      ]
+    }
+  ]
+}

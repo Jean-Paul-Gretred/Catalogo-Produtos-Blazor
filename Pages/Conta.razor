@@ -1,0 +1,19 @@
+﻿@page "/conta/{aba?}"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Routing
+@code{ [Parameter] public string? aba { get; set; } string Aba => (aba?.ToLower()) switch { "pedidos" => "pedidos", _ => "dados" }; }
+
+<section class="account-page">
+  <h3>Minha conta</h3>
+  <div class="account-layout">
+    <aside class="account-sidebar" aria-label="Menu da conta">
+      <nav class="account-menu">
+        <NavLink href="/conta/dados" class="account-menu-link" Match="NavLinkMatch.Prefix">Meus dados</NavLink>
+        <NavLink href="/conta/pedidos" class="account-menu-link" Match="NavLinkMatch.Prefix">Meus pedidos</NavLink>
+      </nav>
+    </aside>
+    <section class="account-content">
+      @if (Aba=="pedidos") { <MeusPedidos /> } else { <MeusDados /> }
+    </section>
+  </div>
+</section>

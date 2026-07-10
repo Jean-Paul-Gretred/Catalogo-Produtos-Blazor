@@ -1,0 +1,1004 @@
+@page "/"
+@using CatalogoProdutosBlazor.Data
+@using System.IO
+@using Microsoft.EntityFrameworkCore
+@inject IConfiguration Config
+@inject IWebHostEnvironment Env
+@inject AppDbContext Db
+@inject CatalogoProdutosBlazor.Services.IUserContext UserCtx
+@inject CatalogoProdutosBlazor.Services.CarrinhoState CartState
+@inject CatalogoProdutosBlazor.Services.CarrinhoService Cart
+@inject CatalogoProdutosBlazor.Services.ToastService Toast
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="home-page">
+    <div class="home-banner">
+        @if (Banners.Count > 0)
+        {
+            <img class="home-banner-img" src="@Banners[CurrentBanner]" alt="Banner principal" />
+
+            @if (Banners.Count > 1)
+            {
+                <button type="button" class="home-banner-nav prev" aria-label="Banner anterior" @onclick="PrevBanner">‹</button>
+                <button type="button" class="home-banner-nav next" aria-label="Próximo banner" @onclick="NextBanner">›</button>
+
+                <div class="home-banner-dots" aria-label="Selecionar banner">
+                    @for (var i = 0; i < Banners.Count; i++)
+                    {
+                        var index = i;
+                        <button type="button"
+                                class="home-dot @(index == CurrentBanner ? "active" : "")"
+                                aria-label="Ir para banner @(index + 1)"
+                                @onclick="() => GoBanner(index)">
+                        </button>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="home-banner-empty"></div>
+        }
+    </div>
+
+    @if (Ofertas.Count > 0)
+    {
+    <section class="home-offers" aria-labelledby="home-offers-title">
+        <div class="home-section-head">
+            <h2 id="home-offers-title">Ofertas</h2>
+        </div>
+
+        <div class="home-offer-carousel">
+            <button type="button"
+                    class="home-offer-nav prev"
+                    aria-label="Página anterior de ofertas"
+                    disabled="@(OfferPage == 0)"
+                    @onclick="PrevOfferPage">
+                ‹
+            </button>
+
+            <div class="home-offer-track">
+                @foreach (var produto in VisibleOfertas)
+                    {
+                        <article class="home-product-card has-badge">
+                            <span class="home-product-badge">Oferta</span>
+                            <img class="home-product-img"
+                                 src="@($"/imagens/{produto.CodigoBarras}.webp")"
+                                 alt="@produto.Nome"
+                                 onerror="this.onerror=null;(function(img,base){var exts=['.png','.jpg','.jpeg'];let i=0;function n(){if(i<exts.length){img.onerror=function(){i++;n();};img.src=base+exts[i];}else{img.src='/imagens/imagem_nao_encontrada.webp';}} n();})(this,'/imagens/@produto.CodigoBarras');" />
+
+                            <h3>@produto.Nome</h3>
+
+                            @if (UserCtx.IsAuthenticated())
+                            {
+                                <div class="home-product-purchase" @onclick:stopPropagation="true">
+                                    <strong class="product-card-price">@BRL(produto.Preco)</strong>
+                                    <div class="product-card-buy">
+                                        <div class="qty-stepper" aria-label="Quantidade">
+                                            <button type="button" class="qty-step-btn" aria-label="Diminuir quantidade" @onpointerdown="() => StartQtyRepeat(produto, -1)" @onpointerup="StopQtyRepeat" @onpointerleave="StopQtyRepeat" @onpointercancel="StopQtyRepeat" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true" @onpointerleave:stopPropagation="true" @onpointercancel:stopPropagation="true">-</button>
+                                            <input type="number" class="qty-step-input" min="1" step="1" value="@GetQty(produto)" @onchange="e => SetQty(produto, e)" @onclick:stopPropagation="true" />
+                                            <button type="button" class="qty-step-btn" aria-label="Aumentar quantidade" @onpointerdown="() => StartQtyRepeat(produto, 1)" @onpointerup="StopQtyRepeat" @onpointerleave="StopQtyRepeat" @onpointercancel="StopQtyRepeat" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true" @onpointerleave:stopPropagation="true" @onpointercancel:stopPropagation="true">+</button>
+                                        </div>
+                                        <button type="button" class="product-add-button" @onclick="() => Add(produto)" @onclick:stopPropagation="true">adicionar</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="hp-price-locked">
+                                    <span>Para visualizar o preço</span>
+                                    <span><button type="button" class="hp-price-link" @onclick="AbrirCadastroFlyout" @onclick:stopPropagation="true">Cadastre-se</button> gratuitamente ou</span>
+                                    <span>faça o <button type="button" class="hp-price-link" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Login</button></span>
+                                    <button type="button" class="hp-price-btn" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Ver Preço</button>
+                                </div>
+                            }
+                        </article>
+                    }
+            </div>
+
+            <button type="button"
+                    class="home-offer-nav next"
+                    aria-label="Próxima página de ofertas"
+                    disabled="@(OfferPage >= OfferPageCount - 1)"
+                    @onclick="NextOfferPage">
+                ›
+            </button>
+        </div>
+
+        @if (OfferPageCount > 1)
+        {
+            <div class="home-offer-dots" aria-label="Paginação de ofertas">
+                @for (var i = 0; i < OfferPageCount; i++)
+                {
+                    var index = i;
+                    <button type="button"
+                            class="home-offer-dot @(index == OfferPage ? "active" : "")"
+                            aria-label="Ir para página @(index + 1) de ofertas"
+                            @onclick="() => GoOfferPage(index)">
+                    </button>
+                }
+            </div>
+        }
+    </section>
+    }
+
+    @if (Novidades.Count > 0)
+    {
+    <section class="home-new-products" aria-labelledby="home-new-title">
+            <div class="home-section-head">
+                <h2 id="home-new-title">Novidades</h2>
+            </div>
+
+            <div class="home-new-carousel">
+                <button type="button"
+                        class="home-new-nav prev"
+                        aria-label="Página anterior de novidades"
+                        disabled="@(NovidadePage == 0)"
+                        @onclick="PrevNovidadePage">
+                    &lsaquo;
+                </button>
+
+                <div class="home-new-track">
+                    @foreach (var produto in VisibleNovidades)
+                        {
+                            <article class="home-product-card has-badge">
+                                <span class="home-product-badge">Lançamento</span>
+                                <img class="home-product-img"
+                                     src="@($"/imagens/{produto.CodigoBarras}.webp")"
+                                     alt="@produto.Nome"
+                                     onerror="this.onerror=null;(function(img,base){var exts=['.png','.jpg','.jpeg'];let i=0;function n(){if(i<exts.length){img.onerror=function(){i++;n();};img.src=base+exts[i];}else{img.src='/imagens/imagem_nao_encontrada.webp';}} n();})(this,'/imagens/@produto.CodigoBarras');" />
+
+                                <h3>@produto.Nome</h3>
+
+                                @if (UserCtx.IsAuthenticated())
+                                {
+                                    <div class="home-product-purchase" @onclick:stopPropagation="true">
+                                        <strong class="product-card-price">@BRL(produto.Preco)</strong>
+                                        <div class="product-card-buy">
+                                            <div class="qty-stepper" aria-label="Quantidade">
+                                                <button type="button" class="qty-step-btn" aria-label="Diminuir quantidade" @onpointerdown="() => StartQtyRepeat(produto, -1)" @onpointerup="StopQtyRepeat" @onpointerleave="StopQtyRepeat" @onpointercancel="StopQtyRepeat" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true" @onpointerleave:stopPropagation="true" @onpointercancel:stopPropagation="true">-</button>
+                                                <input type="number" class="qty-step-input" min="1" step="1" value="@GetQty(produto)" @onchange="e => SetQty(produto, e)" @onclick:stopPropagation="true" />
+                                                <button type="button" class="qty-step-btn" aria-label="Aumentar quantidade" @onpointerdown="() => StartQtyRepeat(produto, 1)" @onpointerup="StopQtyRepeat" @onpointerleave="StopQtyRepeat" @onpointercancel="StopQtyRepeat" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true" @onpointerleave:stopPropagation="true" @onpointercancel:stopPropagation="true">+</button>
+                                            </div>
+                                            <button type="button" class="product-add-button" @onclick="() => Add(produto)" @onclick:stopPropagation="true">adicionar</button>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="hp-price-locked">
+                                        <span>Para visualizar o preço</span>
+                                        <span><button type="button" class="hp-price-link" @onclick="AbrirCadastroFlyout" @onclick:stopPropagation="true">Cadastre-se</button> gratuitamente ou</span>
+                                        <span>faça o <button type="button" class="hp-price-link" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Login</button></span>
+                                        <button type="button" class="hp-price-btn" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Ver Preço</button>
+                                    </div>
+                                }
+                            </article>
+                        }
+                </div>
+
+                <button type="button"
+                        class="home-new-nav next"
+                        aria-label="Próxima página de novidades"
+                        disabled="@(NovidadePage >= NovidadePageCount - 1)"
+                        @onclick="NextNovidadePage">
+                    &rsaquo;
+                </button>
+            </div>
+
+            @if (NovidadePageCount > 1)
+            {
+                <div class="home-new-dots" aria-label="Paginação de novidades">
+                    @for (var i = 0; i < NovidadePageCount; i++)
+                    {
+                        var index = i;
+                        <button type="button"
+                                class="home-new-dot @(index == NovidadePage ? "active" : "")"
+                                aria-label="Ir para página @(index + 1) de novidades"
+                                @onclick="() => GoNovidadePage(index)">
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (DestaqueCategorias.Count > 0)
+    {
+    <section class="home-highlights" aria-labelledby="home-highlights-title">
+        <div class="home-section-head compact">
+            <div>
+                <h2 id="home-highlights-title">Destaques:</h2>
+                <p>Produtos mais vendidos</p>
+            </div>
+        </div>
+
+            <div class="home-highlight-layout">
+                <aside class="home-highlight-cats" aria-label="Categorias mais vendidas">
+                    @foreach (var categoria in DestaqueCategorias)
+                    {
+                        <button type="button"
+                                class="home-highlight-cat @(categoria.GP_COD == SelectedDestaqueGp ? "active" : "")"
+                                @onclick="() => SelectDestaqueCategoria(categoria.GP_COD)">
+                            @categoria.GP_DESCRICAO
+                        </button>
+                    }
+                </aside>
+
+                <div class="home-highlight-products">
+                    <button type="button"
+                            class="home-highlight-nav prev"
+                            aria-label="Produtos anteriores"
+                            disabled="@(DestaquePage == 0)"
+                            @onclick="PrevDestaquePage">
+                        &lsaquo;
+                    </button>
+
+                    <div class="home-highlight-track">
+                        @foreach (var produto in VisibleDestaques)
+                        {
+                            <article class="home-product-card">
+                                <img class="home-product-img"
+                                     src="@($"/imagens/{produto.VD_COD_BAR}.webp")"
+                                     alt="@produto.PR_DESCRICAO"
+                                     onerror="this.onerror=null;(function(img,base){var exts=['.png','.jpg','.jpeg'];let i=0;function n(){if(i<exts.length){img.onerror=function(){i++;n();};img.src=base+exts[i];}else{img.src='/imagens/imagem_nao_encontrada.webp';}} n();})(this,'/imagens/@produto.VD_COD_BAR');" />
+
+                                <h3>@produto.PR_DESCRICAO</h3>
+
+                                @if (UserCtx.IsAuthenticated())
+                                {
+                                    <div class="home-product-purchase" @onclick:stopPropagation="true">
+                                        <strong class="product-card-price">@BRL(produto.VD_VLR_UNIT ?? 0m)</strong>
+                                        <div class="product-card-buy">
+                                            <div class="qty-stepper" aria-label="Quantidade">
+                                                <button type="button" class="qty-step-btn" aria-label="Diminuir quantidade" @onpointerdown="() => StartQtyRepeat(produto, -1)" @onpointerup="StopQtyRepeat" @onpointerleave="StopQtyRepeat" @onpointercancel="StopQtyRepeat" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true" @onpointerleave:stopPropagation="true" @onpointercancel:stopPropagation="true">-</button>
+                                                <input type="number" class="qty-step-input" min="1" step="1" value="@GetQty(produto)" @onchange="e => SetQty(produto, e)" @onclick:stopPropagation="true" />
+                                                <button type="button" class="qty-step-btn" aria-label="Aumentar quantidade" @onpointerdown="() => StartQtyRepeat(produto, 1)" @onpointerup="StopQtyRepeat" @onpointerleave="StopQtyRepeat" @onpointercancel="StopQtyRepeat" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true" @onpointerleave:stopPropagation="true" @onpointercancel:stopPropagation="true">+</button>
+                                            </div>
+                                            <button type="button" class="product-add-button" @onclick="() => Add(produto)" @onclick:stopPropagation="true">adicionar</button>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="hp-price-locked">
+                                        <span>Para visualizar o preço</span>
+                                        <span><button type="button" class="hp-price-link" @onclick="AbrirCadastroFlyout" @onclick:stopPropagation="true">Cadastre-se</button> gratuitamente ou</span>
+                                        <span>faça o <button type="button" class="hp-price-link" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Login</button></span>
+                                        <button type="button" class="hp-price-btn" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Ver Preço</button>
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </div>
+
+                    <button type="button"
+                            class="home-highlight-nav next"
+                            aria-label="Próximos produtos"
+                            disabled="@(DestaquePage >= DestaquePageCount - 1)"
+                            @onclick="NextDestaquePage">
+                        &rsaquo;
+                    </button>
+                </div>
+            </div>
+
+            @if (DestaquePageCount > 1)
+            {
+                <div class="home-offer-dots" aria-label="Paginação de produtos em destaque">
+                    @for (var i = 0; i < DestaquePageCount; i++)
+                    {
+                        var index = i;
+                        <button type="button"
+                                class="home-offer-dot @(index == DestaquePage ? "active" : "")"
+                                aria-label="Ir para página @(index + 1) dos destaques"
+                                @onclick="() => GoDestaquePage(index)">
+                        </button>
+                    }
+                </div>
+            }
+    </section>
+    }
+
+    @if (Marcas.Count > 0)
+    {
+        <section class="home-brands" aria-labelledby="home-brands-title">
+            <div class="home-section-head">
+                <h2 id="home-brands-title">Navegue Pelas Melhores Marcas:</h2>
+            </div>
+
+            <div class="home-brand-carousel @(MarcaPageCount > 1 ? "has-pages" : "single-page")">
+                @if (MarcaPageCount > 1)
+                {
+                    <button type="button"
+                            class="home-brand-nav prev"
+                            aria-label="Marcas anteriores"
+                            disabled="@(MarcaPage == 0)"
+                            @onclick="PrevMarcaPage">
+                        &lsaquo;
+                    </button>
+                }
+
+                <div class="home-brand-grid">
+                    @foreach (var marca in VisibleMarcas)
+                    {
+                        <a class="home-brand-tile" href="@($"/produtos?marca={Uri.EscapeDataString(marca.Slug)}")">
+                            @if (!string.IsNullOrWhiteSpace(marca.ImageUrl))
+                            {
+                                <img src="@marca.ImageUrl" alt="@marca.Nome" />
+                            }
+                            else
+                            {
+                                <span>@marca.Nome</span>
+                            }
+                        </a>
+                    }
+                </div>
+
+                @if (MarcaPageCount > 1)
+                {
+                    <button type="button"
+                            class="home-brand-nav next"
+                            aria-label="Próximas marcas"
+                            disabled="@(MarcaPage >= MarcaPageCount - 1)"
+                            @onclick="NextMarcaPage">
+                        &rsaquo;
+                    </button>
+                }
+            </div>
+
+            @if (MarcaPageCount > 1)
+            {
+                <div class="home-brand-dots" aria-label="Paginação de marcas">
+                    @for (var i = 0; i < MarcaPageCount; i++)
+                    {
+                        var index = i;
+                        <button type="button"
+                                class="home-brand-dot @(index == MarcaPage ? "active" : "")"
+                                aria-label="Ir para página @(index + 1) de marcas"
+                                @onclick="() => GoMarcaPage(index)">
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    <section class="home-service-footer" aria-label="Atendimento e navegação institucional">
+        <div class="home-service-inner">
+            <div class="home-service-support">
+                <img class="home-service-img" src="/Icones/FoneAjuda.png" alt="Atendimento" />
+                <div class="home-service-info">
+                    <h2>Atendimento</h2>
+                    @if (!string.IsNullOrWhiteSpace(HorarioFuncionamento))
+                    {
+                        <p>
+                            <span>Horário de atendimento:</span>
+                            <strong>@HorarioFuncionamento</strong>
+                        </p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(TelefoneLoja))
+                    {
+                        <p>
+                            <span>Telefone de contato para falar diretamente conosco ligue:</span>
+                            <strong>@TelefoneLoja</strong>
+                        </p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(EmailLoja))
+                    {
+                        <p>
+                            <span>Canal exclusivo para dúvidas e reclamações:</span>
+                            <strong>@EmailLoja</strong>
+                        </p>
+                    }
+                </div>
+            </div>
+
+            <nav class="home-service-links" aria-label="Links institucionais">
+                <div class="home-service-group company">
+                    <h3>A empresa</h3>
+                    <div class="home-service-link-grid">
+                        <a href="/institucional/nossa-historia">Nossa história</a>
+                        <a href="/institucional/como-comprar">Como comprar</a>
+                        <a href="/institucional/pagamentos">Pagamento e faturamento</a>
+                        <a href="/institucional/privacidade">Políticas de privacidade</a>
+                        <a href="/institucional/devolucao-troca">Devolução e troca</a>
+                        <a href="/institucional/faq">Perguntas frequentes</a>
+                    </div>
+                </div>
+                <div class="home-service-group products">
+                    <h3>Serviços</h3>
+                    <a href="/conta/dados">Meus dados</a>
+                    <a href="/conta/pedidos">Meus pedidos</a>
+                    <a href="/produtos">Nossos produtos</a>
+                </div>
+            </nav>
+        </div>
+    </section>
+</section>
+
+@code {
+    [CascadingParameter(Name = "OpenLoginFlyout")]
+    public Func<Task>? OpenLoginFlyout { get; set; }
+
+    [CascadingParameter(Name = "OpenCadastroFlyout")]
+    public Func<Task>? OpenCadastroFlyout { get; set; }
+
+    readonly string[] ImageExtensions = [".webp", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg"];
+    readonly List<string> Banners = new();
+    readonly List<HomeMarcaItem> Marcas = new();
+    readonly List<int> OfferSlots = Enumerable.Range(1, 10).ToList();
+    readonly List<int> NovidadeSlots = Enumerable.Range(1, 10).ToList();
+    readonly List<HomeProdutoCard> Ofertas = new();
+    readonly List<HomeProdutoCard> Novidades = new();
+    readonly List<HomeDestaqueItem> Destaques = new();
+
+    PeriodicTimer? _bannerTimer;
+    CancellationTokenSource? _timerCts;
+    double? _scrollToRestore;
+
+    int CurrentBanner;
+    int OfferPage;
+    int NovidadePage;
+    int DestaquePage;
+    int MarcaPage;
+    int OffersPerPage = 5;
+    int NovidadesPerPage = 5;
+    int DestaquesPerPage = 4;
+    int MarcasPerPage = 10;
+    string? SelectedDestaqueGp;
+    string? DestaquesLoadError;
+    readonly Dictionary<string, int> qty = new();
+    CancellationTokenSource? qtyRepeatCts;
+    string HorarioFuncionamento => Config["Loja:HorarioFuncionamento"] ?? "";
+    string TelefoneLoja => Config["Loja:Telefone"] ?? "";
+    string EmailLoja => Config["Loja:Email"] ?? "";
+    static string BRL(decimal valor) => $"R$ {valor:N2}";
+
+    int OfferItemsCount => Ofertas.Count > 0 ? Ofertas.Count : OfferSlots.Count;
+    int OfferPageCount => Math.Max(1, (int)Math.Ceiling(OfferItemsCount / (double)OffersPerPage));
+    IEnumerable<HomeProdutoCard> VisibleOfertas => Ofertas
+        .Skip(OfferPage * OffersPerPage)
+        .Take(OffersPerPage);
+    IEnumerable<int> VisibleOfferSlots => OfferSlots
+        .Skip(OfferPage * OffersPerPage)
+        .Take(OffersPerPage);
+
+    int NovidadeItemsCount => Novidades.Count > 0 ? Novidades.Count : NovidadeSlots.Count;
+    int NovidadePageCount => Math.Max(1, (int)Math.Ceiling(NovidadeItemsCount / (double)NovidadesPerPage));
+    IEnumerable<HomeProdutoCard> VisibleNovidades => Novidades
+        .Skip(NovidadePage * NovidadesPerPage)
+        .Take(NovidadesPerPage);
+    IEnumerable<int> VisibleNovidadeSlots => NovidadeSlots
+        .Skip(NovidadePage * NovidadesPerPage)
+        .Take(NovidadesPerPage);
+
+    List<HomeDestaqueCategoria> DestaqueCategorias => Destaques
+        .GroupBy(x => new { x.GP_COD, x.GP_DESCRICAO, x.RankCategoria })
+        .OrderBy(g => g.Key.RankCategoria)
+        .Select(g => new HomeDestaqueCategoria(g.Key.GP_COD, g.Key.GP_DESCRICAO))
+        .ToList();
+
+    List<HomeDestaqueItem> ProdutosDaCategoriaSelecionada => string.IsNullOrWhiteSpace(SelectedDestaqueGp)
+        ? new()
+        : Destaques
+            .Where(x => x.GP_COD == SelectedDestaqueGp)
+            .OrderBy(x => x.RankProduto)
+            .ToList();
+
+    int DestaquePageCount => Math.Max(1, (int)Math.Ceiling(ProdutosDaCategoriaSelecionada.Count / (double)DestaquesPerPage));
+    IEnumerable<HomeDestaqueItem> VisibleDestaques => ProdutosDaCategoriaSelecionada
+        .Skip(DestaquePage * DestaquesPerPage)
+        .Take(DestaquesPerPage);
+
+    int MarcaPageCount => Math.Max(1, (int)Math.Ceiling(Marcas.Count / (double)MarcasPerPage));
+    IEnumerable<HomeMarcaItem> VisibleMarcas => Marcas
+        .Skip(MarcaPage * MarcasPerPage)
+        .Take(MarcasPerPage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        LoadBanners();
+        LoadMarcas();
+        await LoadOfertasAsync();
+        await LoadNovidadesAsync();
+        await LoadDestaquesAsync();
+        StartBannerTimer();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_scrollToRestore is not double scrollY)
+            return;
+
+        _scrollToRestore = null;
+        await JS.InvokeVoidAsync("ui.restoreScrollY", scrollY);
+    }
+
+    async Task LoadOfertasAsync()
+    {
+        var rows = await Db.Products
+            .AsNoTracking()
+            .Where(p =>
+                p.PR_SAI_TAB != null && p.PR_SAI_TAB.Trim().ToUpper() == "S" &&
+                p.VD_VENDIDO != null && p.VD_VENDIDO.Trim().ToUpper() == "S" &&
+                p.VD_WEB_EXIBIR != null && p.VD_WEB_EXIBIR.Trim().ToUpper() == "S" &&
+                AppDbContext.SeProdutoTemPromocaoSite(p.PR_COD, p.UN_COD) == "S" &&
+                p.PR_DESCRICAO != null && p.PR_DESCRICAO.Trim() != "")
+            .OrderBy(p => p.PR_DESCRICAO)
+            .Take(15)
+            .Select(p => new HomeProdutoCard
+            {
+                PR_COD = p.PR_COD,
+                UN_COD = p.UN_COD,
+                Nome = p.PR_DESCRICAO,
+                CodigoBarras = p.VD_COD_BAR,
+                Preco = AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD) ?? 0m
+            })
+            .ToListAsync();
+
+        Ofertas.Clear();
+        Ofertas.AddRange(rows);
+        OfferPage = 0;
+    }
+
+    async Task LoadNovidadesAsync()
+    {
+        var rows = await Db.Products
+            .AsNoTracking()
+            .Where(p =>
+                p.PR_SAI_TAB != null && p.PR_SAI_TAB.Trim().ToUpper() == "S" &&
+                p.VD_VENDIDO != null && p.VD_VENDIDO.Trim().ToUpper() == "S" &&
+                p.VD_WEB_EXIBIR != null && p.VD_WEB_EXIBIR.Trim().ToUpper() == "S" &&
+                p.VD_WEB_LANCAMENTO != null && p.VD_WEB_LANCAMENTO.Trim().ToUpper() == "S" &&
+                p.PR_DESCRICAO != null && p.PR_DESCRICAO.Trim() != "")
+            .OrderBy(p => p.PR_DESCRICAO)
+            .Take(15)
+            .Select(p => new HomeProdutoCard
+            {
+                PR_COD = p.PR_COD,
+                UN_COD = p.UN_COD,
+                Nome = p.PR_DESCRICAO,
+                CodigoBarras = p.VD_COD_BAR,
+                Preco = AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD) ?? 0m
+            })
+            .ToListAsync();
+
+        Novidades.Clear();
+        Novidades.AddRange(rows);
+        NovidadePage = 0;
+    }
+
+    async Task LoadDestaquesAsync()
+    {
+        try
+        {
+            DestaquesLoadError = null;
+
+            var rows = await Db.HomeDestaques
+                .FromSqlRaw("EXEC dbo.pa_home_destaques @TopCategorias = {0}, @TopProdutosPorCategoria = {1}", 7, 12)
+                .AsNoTracking()
+                .ToListAsync();
+
+            await AtualizarPrecosDestaquesAsync(rows);
+
+            Destaques.Clear();
+            Destaques.AddRange(rows);
+            SelectedDestaqueGp = DestaqueCategorias.FirstOrDefault()?.GP_COD;
+            DestaquePage = 0;
+        }
+        catch (Exception ex)
+        {
+            Destaques.Clear();
+            SelectedDestaqueGp = null;
+            DestaquePage = 0;
+            DestaquesLoadError = $"Falha ao carregar destaques: {ex.Message}";
+        }
+    }
+
+    async Task AtualizarPrecosDestaquesAsync(List<HomeDestaqueItem> rows)
+    {
+        if (rows.Count == 0)
+            return;
+
+        var codigos = rows
+            .Select(x => x.PR_COD)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct()
+            .ToList();
+
+        var precos = await Db.Products
+            .AsNoTracking()
+            .Where(p => codigos.Contains(p.PR_COD))
+            .Select(p => new
+            {
+                p.PR_COD,
+                p.UN_COD,
+                Preco = AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD)
+            })
+            .ToListAsync();
+
+        var porProduto = precos
+            .GroupBy(x => $"{x.PR_COD}|{x.UN_COD}")
+            .ToDictionary(g => g.Key, g => g.First().Preco);
+
+        foreach (var item in rows)
+        {
+            if (porProduto.TryGetValue($"{item.PR_COD}|{item.UN_COD}", out var preco))
+                item.VD_VLR_UNIT = preco;
+        }
+    }
+
+    void LoadBanners()
+    {
+        Banners.Clear();
+
+        var folder = Config["ImageFolderPath"];
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+            folder = Path.Combine(Env.WebRootPath, "uploads");
+
+        if (!Directory.Exists(folder))
+            return;
+
+        var banners = Directory.EnumerateFiles(folder, "Banner_*.*", SearchOption.TopDirectoryOnly)
+            .Where(path => ImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+            .Select(path => new
+            {
+                Path = path,
+                Index = GetBannerIndex(Path.GetFileNameWithoutExtension(path))
+            })
+            .Where(x => x.Index >= 0)
+            .OrderBy(x => x.Index)
+            .ThenBy(x => Path.GetExtension(x.Path))
+            .Select(x => BuildImageUrl(x.Path))
+            .ToList();
+
+        Banners.AddRange(banners);
+        CurrentBanner = 0;
+
+    }
+
+    void LoadMarcas()
+    {
+        Marcas.Clear();
+
+        var folder = ResolveMarcasFolder();
+        if (!Directory.Exists(folder))
+            return;
+
+        var marcas = Directory.EnumerateFiles(folder, "*.*", SearchOption.TopDirectoryOnly)
+            .Where(path => Path.GetFileNameWithoutExtension(path).StartsWith("Marca_", StringComparison.OrdinalIgnoreCase))
+            .Where(path => ImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+            .Select(path =>
+            {
+                var fileName = Path.GetFileNameWithoutExtension(path);
+                var nome = fileName.Length > "Marca_".Length ? fileName["Marca_".Length..] : fileName;
+
+                return new HomeMarcaItem
+                {
+                    Nome = FormatMarcaNome(nome),
+                    Slug = nome,
+                    ImageUrl = BuildStaticFolderImageUrl(path, "marcas")
+                };
+            })
+            .OrderBy(x => x.Nome)
+            .ToList();
+
+        Marcas.AddRange(marcas);
+        MarcaPage = 0;
+    }
+
+    static string FormatMarcaNome(string value)
+    {
+        return value.Replace("_", " ").Replace("-", " ").Trim();
+    }
+
+    static string BuildImageUrl(string path)
+    {
+        var version = File.GetLastWriteTimeUtc(path).Ticks;
+        return $"/imagens/{Path.GetFileName(path)}?v={version}";
+    }
+
+    string ResolveMarcasFolder()
+    {
+        var configured = Config["MarcasFolderPath"];
+        if (Env.IsDevelopment() && !string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured))
+            return configured;
+
+        return Path.Combine(Env.WebRootPath, "Marcas");
+    }
+
+    static string BuildStaticFolderImageUrl(string path, string requestFolder)
+    {
+        var version = File.GetLastWriteTimeUtc(path).Ticks;
+        var folder = requestFolder.Trim('/').Replace("\\", "/");
+        return $"/{folder}/{Path.GetFileName(path)}?v={version}";
+    }
+
+    static int GetBannerIndex(string? fileName)
+    {
+        const string prefix = "Banner_";
+        if (string.IsNullOrWhiteSpace(fileName) ||
+            !fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return -1;
+        }
+
+        return int.TryParse(fileName[prefix.Length..], out var index) ? index : -1;
+    }
+
+    void StartBannerTimer()
+    {
+        if (Banners.Count <= 1)
+            return;
+
+        _timerCts = new CancellationTokenSource();
+        _bannerTimer = new PeriodicTimer(TimeSpan.FromSeconds(8));
+        _ = RotateBannersAsync(_timerCts.Token);
+    }
+
+    async Task RotateBannersAsync(CancellationToken token)
+    {
+        if (_bannerTimer is null)
+            return;
+
+        try
+        {
+            while (await _bannerTimer.WaitForNextTickAsync(token))
+            {
+                CurrentBanner = (CurrentBanner + 1) % Banners.Count;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    void PrevBanner()
+    {
+        if (Banners.Count <= 1)
+            return;
+
+        CurrentBanner = (CurrentBanner - 1 + Banners.Count) % Banners.Count;
+    }
+
+    void NextBanner()
+    {
+        if (Banners.Count <= 1)
+            return;
+
+        CurrentBanner = (CurrentBanner + 1) % Banners.Count;
+    }
+
+    void GoBanner(int index)
+    {
+        if (index >= 0 && index < Banners.Count)
+            CurrentBanner = index;
+    }
+
+    Task AbrirLoginFlyout() => OpenLoginFlyout?.Invoke() ?? Task.CompletedTask;
+    Task AbrirCadastroFlyout() => OpenCadastroFlyout?.Invoke() ?? Task.CompletedTask;
+
+    async Task PreserveHomeScrollAsync(Action changePage)
+    {
+        _scrollToRestore = await JS.InvokeAsync<double>("ui.getScrollY");
+        changePage();
+    }
+
+    Task PrevOfferPage() => PreserveHomeScrollAsync(() =>
+    {
+        if (OfferPage > 0)
+            OfferPage--;
+    });
+
+    Task NextOfferPage() => PreserveHomeScrollAsync(() =>
+    {
+        if (OfferPage < OfferPageCount - 1)
+            OfferPage++;
+    });
+
+    Task GoOfferPage(int index) => PreserveHomeScrollAsync(() =>
+    {
+        if (index >= 0 && index < OfferPageCount)
+            OfferPage = index;
+    });
+
+    Task PrevNovidadePage() => PreserveHomeScrollAsync(() =>
+    {
+        if (NovidadePage > 0)
+            NovidadePage--;
+    });
+
+    Task NextNovidadePage() => PreserveHomeScrollAsync(() =>
+    {
+        if (NovidadePage < NovidadePageCount - 1)
+            NovidadePage++;
+    });
+
+    Task GoNovidadePage(int index) => PreserveHomeScrollAsync(() =>
+    {
+        if (index >= 0 && index < NovidadePageCount)
+            NovidadePage = index;
+    });
+
+    Task PrevMarcaPage() => PreserveHomeScrollAsync(() =>
+    {
+        if (MarcaPage > 0)
+            MarcaPage--;
+    });
+
+    Task NextMarcaPage() => PreserveHomeScrollAsync(() =>
+    {
+        if (MarcaPage < MarcaPageCount - 1)
+            MarcaPage++;
+    });
+
+    Task GoMarcaPage(int index) => PreserveHomeScrollAsync(() =>
+    {
+        if (index >= 0 && index < MarcaPageCount)
+            MarcaPage = index;
+    });
+
+    Task SelectDestaqueCategoria(string gpCod) => PreserveHomeScrollAsync(() =>
+    {
+        SelectedDestaqueGp = gpCod;
+        DestaquePage = 0;
+    });
+
+    Task PrevDestaquePage() => PreserveHomeScrollAsync(() =>
+    {
+        if (DestaquePage > 0)
+            DestaquePage--;
+    });
+
+    Task NextDestaquePage() => PreserveHomeScrollAsync(() =>
+    {
+        if (DestaquePage < DestaquePageCount - 1)
+            DestaquePage++;
+    });
+
+    Task GoDestaquePage(int index) => PreserveHomeScrollAsync(() =>
+    {
+        if (index >= 0 && index < DestaquePageCount)
+            DestaquePage = index;
+    });
+
+    string Key(string prCod, string unCod) => $"{prCod}|{unCod}";
+    string Key(HomeProdutoCard p) => Key(p.PR_COD, p.UN_COD);
+    string Key(HomeDestaqueItem p) => Key(p.PR_COD, p.UN_COD);
+
+    int GetQty(HomeProdutoCard p) => qty.TryGetValue(Key(p), out var n) ? n : 1;
+    int GetQty(HomeDestaqueItem p) => qty.TryGetValue(Key(p), out var n) ? n : 1;
+
+    void IncreaseQty(HomeProdutoCard p) => qty[Key(p)] = GetQty(p) + 1;
+    void IncreaseQty(HomeDestaqueItem p) => qty[Key(p)] = GetQty(p) + 1;
+
+    void DecreaseQty(HomeProdutoCard p)
+    {
+        var current = GetQty(p);
+        qty[Key(p)] = current > 1 ? current - 1 : 1;
+    }
+
+    void DecreaseQty(HomeDestaqueItem p)
+    {
+        var current = GetQty(p);
+        qty[Key(p)] = current > 1 ? current - 1 : 1;
+    }
+
+    void SetQty(HomeProdutoCard p, ChangeEventArgs e)
+    {
+        if (int.TryParse(e?.Value?.ToString(), out var n) && n > 0)
+            qty[Key(p)] = n;
+    }
+
+    void SetQty(HomeDestaqueItem p, ChangeEventArgs e)
+    {
+        if (int.TryParse(e?.Value?.ToString(), out var n) && n > 0)
+            qty[Key(p)] = n;
+    }
+
+    Task StartQtyRepeat(HomeProdutoCard p, int delta) =>
+        StartQtyRepeatCore(() => ChangeQty(p, delta));
+
+    Task StartQtyRepeat(HomeDestaqueItem p, int delta) =>
+        StartQtyRepeatCore(() => ChangeQty(p, delta));
+
+    async Task StartQtyRepeatCore(Action change)
+    {
+        StopQtyRepeat();
+        qtyRepeatCts = new CancellationTokenSource();
+        var token = qtyRepeatCts.Token;
+
+        change();
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(320, token);
+            while (!token.IsCancellationRequested)
+            {
+                change();
+                await InvokeAsync(StateHasChanged);
+                await Task.Delay(70, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    void StopQtyRepeat()
+    {
+        qtyRepeatCts?.Cancel();
+        qtyRepeatCts?.Dispose();
+        qtyRepeatCts = null;
+    }
+
+    void ChangeQty(HomeProdutoCard p, int delta)
+    {
+        var next = GetQty(p) + delta;
+        qty[Key(p)] = next > 1 ? next : 1;
+    }
+
+    void ChangeQty(HomeDestaqueItem p, int delta)
+    {
+        var next = GetQty(p) + delta;
+        qty[Key(p)] = next > 1 ? next : 1;
+    }
+
+    async Task Add(HomeProdutoCard p)
+    {
+        if (!UserCtx.IsAuthenticated())
+        {
+            await AbrirLoginFlyout();
+            return;
+        }
+
+        await Cart.AdicionarItemAsync(p.PR_COD, p.UN_COD, GetQty(p), p.Preco);
+        await CartState.RefreshAsync();
+        Toast.Show($"{p.Nome} adicionado ao carrinho.", 2);
+    }
+
+    async Task Add(HomeDestaqueItem p)
+    {
+        if (!UserCtx.IsAuthenticated())
+        {
+            await AbrirLoginFlyout();
+            return;
+        }
+
+        await Cart.AdicionarItemAsync(p.PR_COD, p.UN_COD, GetQty(p), p.VD_VLR_UNIT ?? 0m);
+        await CartState.RefreshAsync();
+        Toast.Show($"{p.PR_DESCRICAO} adicionado ao carrinho.", 2);
+    }
+
+    sealed record HomeDestaqueCategoria(string GP_COD, string GP_DESCRICAO);
+
+    sealed class HomeProdutoCard
+    {
+        public string PR_COD { get; set; } = "";
+        public string UN_COD { get; set; } = "";
+        public string Nome { get; set; } = "";
+        public string? CodigoBarras { get; set; }
+        public decimal Preco { get; set; }
+    }
+
+    sealed class HomeMarcaItem
+    {
+        public string Nome { get; set; } = "";
+        public string Slug { get; set; } = "";
+        public string? ImageUrl { get; set; }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        qtyRepeatCts?.Cancel();
+        qtyRepeatCts?.Dispose();
+        _timerCts?.Cancel();
+        _timerCts?.Dispose();
+        _bannerTimer?.Dispose();
+
+        return ValueTask.CompletedTask;
+    }
+}

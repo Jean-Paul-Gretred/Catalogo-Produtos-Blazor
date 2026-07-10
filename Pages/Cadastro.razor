@@ -1,0 +1,7 @@
+@page "/cadastro"
+@inject NavigationManager Nav
+
+@code {
+    protected override void OnInitialized()
+        => Nav.NavigateTo("/", replace: true);
+}

@@ -1,0 +1,9 @@
+﻿@page "/"
+@namespace CatalogoProdutosBlazor.Pages
+<script src="~/js/ui.js"></script>
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    Layout = "_Layout";
+}
+
+<component type="typeof(App)" render-mode="Server" />

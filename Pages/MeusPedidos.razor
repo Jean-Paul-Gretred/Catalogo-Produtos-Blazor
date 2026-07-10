@@ -1,0 +1,145 @@
+﻿@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Routing
+@using System.Globalization
+@inject IJSRuntime JS
+@inject CatalogoProdutosBlazor.Services.PedidoService Pedidos
+@inject CatalogoProdutosBlazor.Services.IUserContext UserCtx
+
+<h4>Meus pedidos</h4>
+
+@if (!UserCtx.IsAuthenticated())
+{
+    <div class="alert alert-warning">Entre para ver seus pedidos.</div>
+    <NavLink class="btn btn-dark" href="/login">Entrar</NavLink>
+}
+else if (lista is null)
+{
+    <p>Carregando…</p>
+}
+else if (!lista.Any())
+{
+    <p>Você ainda não tem pedidos.</p>
+}
+else
+{
+    <div class="account-table-wrap">
+        <table class="table account-table">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>#</th>
+                    <th>Status</th>
+                    <th class="text-end">Total</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in lista)
+                {
+                    var aberto = detalhe is not null && detalhe.Id == p.Id;
+
+                    <tr>
+                        <td>@DataPedido(p.DataCriacao)</td>
+                        <td>@p.Id</td>
+                        <td>@p.Status</td>
+                        <td class="text-end">@BRL(p.ValorTotal)</td>
+                        <td>
+                            <button class="btn btn-sm btn-dark" @onclick="() => Abrir(p.Id)">
+                                @(aberto ? "Ocultar" : "Detalhes")
+                            </button>
+                        </td>
+                    </tr>
+
+                    @if (aberto)
+                    {
+                        <tr class="pedido-detalhe-row">
+                            <td colspan="5">
+                                <div class="card mt-2 mb-2">
+                                    <div class="card-header">
+                                        Pedido #@detalhe!.Id — @detalhe.Status
+                                    </div>
+                                    <div class="card-body">
+                                        <p><strong>Data:</strong> @DataPedido(detalhe.DataCriacao)</p>
+
+                                        <div class="account-table-wrap inner">
+                                            <table class="table table-sm mb-2 account-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th class="order-image-col">Imagem</th>
+                                                        <th>Produto</th>
+                                                        <th class="text-end">Preço</th>
+                                                        <th class="text-end">Qtde</th>
+                                                        <th class="text-end">Subtotal</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var it in detalhe.Itens)
+                                                    {
+                                                        <tr>
+                                                            <td class="order-image-cell">
+                                                                <img class="order-product-thumb"
+                                                                     src="@ProdutoImagem(it.CodigoBarras)"
+                                                                     alt="Imagem do produto"
+                                                                     onerror="@ProdutoImagemFallback(it.CodigoBarras)" />
+                                                            </td>
+                                                            <td>@it.Descricao (@it.PR_COD)</td>
+                                                            <td class="text-end">@BRL(it.PrecoUnit)</td>
+                                                            <td class="text-end">@((int)it.Qtde)</td>
+                                                            <td class="text-end">@BRL(it.Subtotal)</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        <div class="text-end">
+                                            <strong>Total:</strong> @BRL(detalhe.ValorTotal)
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    List<CatalogoProdutosBlazor.Services.PedidoResumoVM>? lista;
+    CatalogoProdutosBlazor.Services.PedidoDetalheVM? detalhe;
+    static readonly CultureInfo PtBr = new("pt-BR");
+
+    static string BRL(decimal v) => "R$ " + v.ToString("N2", PtBr);
+    static string DataPedido(DateTime dt) => dt.ToString("dd/MM/yy HH:mm");
+    static string ProdutoImagem(string? codigoBarras) =>
+        string.IsNullOrWhiteSpace(codigoBarras)
+            ? "/imagens/imagem_nao_encontrada.webp"
+            : $"/imagens/{codigoBarras}.webp";
+
+    static string ProdutoImagemFallback(string? codigoBarras) =>
+        string.IsNullOrWhiteSpace(codigoBarras)
+            ? "this.onerror=null;this.src='/imagens/imagem_nao_encontrada.webp';"
+            : $"this.onerror=null;(function(img,base){{var exts=['.png','.jpg','.jpeg'];let i=0;function n(){{if(i<exts.length){{img.onerror=function(){{i++;n();}};img.src=base+exts[i];}}else{{img.src='/imagens/imagem_nao_encontrada.webp';}}}} n();}})(this,'/imagens/{codigoBarras}');";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!UserCtx.IsAuthenticated()) return;
+
+        lista = await Pedidos.ListarMeusPedidosAsync();
+    }
+
+    async Task Abrir(int id)
+    {
+        if (!UserCtx.IsAuthenticated()) return;
+
+        if (detalhe is not null && detalhe.Id == id)
+        {
+            detalhe = null;
+            return;
+        }
+
+        detalhe = await Pedidos.ObterDetalhesAsync(id);
+    }
+}

@@ -1,0 +1,872 @@
+@page "/produtos"
+@using CatalogoProdutosBlazor.Data
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.WebUtilities
+@inject NavigationManager Nav
+@inject CatalogoProdutosBlazor.Services.CarrinhoState CartState
+@inject CatalogoProdutosBlazor.Services.IUserContext UserCtx
+@inject CatalogoProdutosBlazor.Services.CarrinhoService Cart
+@inject CatalogoProdutosBlazor.Services.ToastService Toast
+@inject AppDbContext _context
+@inject IJSRuntime JS
+
+<GalleryModal IsOpen="@modalOpen"
+              Barcode="@modalBarcode"
+              Title="@modalTitle"
+              OnClose="@(() => modalOpen = false)" />
+
+    <div class="product-page-layout">
+        <section id="product-results-top" class="product-results @(showLoading ? "is-loading" : null)">
+    @if (showLoading)
+    {
+        <div class="product-loading-overlay" role="status" aria-live="polite">
+            <span class="product-loading-spinner" aria-hidden="true"></span>
+            <span>Atualizando produtos...</span>
+        </div>
+    }
+
+    @if (totalItems == 0)
+    {
+        <div class="hp-empty">
+            Nenhum produto encontrado.
+        </div>
+    }
+    else
+    {
+        <div class="hp-grid">
+        @foreach (var p in paginaProdutos)
+        {
+            <article class="hp-card">
+                <img class="hp-card-img"
+                     src="@($"/imagens/{p.CodigoBarras}.webp")"
+                     alt="Imagem do produto"
+                     title="Clique para ampliar"
+                     @onclick="@(() => OpenModal(p))"
+                     @onclick:stopPropagation="true"
+                     onerror="this.onerror=null;(function(img,base){var exts=['.png','.jpg','.jpeg'];let i=0;function n(){if(i<exts.length){img.onerror=function(){i++;n();};img.src=base+exts[i];}else{img.src='/imagens/imagem_nao_encontrada.webp';}} n();})(this,'/imagens/@p.CodigoBarras');" />
+                <div class="hp-card-info">
+                    <h5 class="hp-card-title">@p.Nome</h5>
+
+                    <div class="hp-card-meta slim"><span><strong>Cód:</strong> @p.PR_COD</span></div>
+                    <div class="hp-card-meta slim"><span><strong>CódBarras:</strong> @p.CodigoBarras</span></div>
+
+                    <div class="hp-card-meta slim">
+                        <span><strong>Marca:</strong> @p.PR_COD_FOR</span>
+                        <span><strong>Ref.:</strong> @p.PR_MOD_FOR</span>
+                    </div>
+
+                    <div class="hp-card-meta slim">
+                        <span><strong>Unid:</strong> @p.UN_COD</span>
+                        <span><strong>EmbMaster:</strong> @p.EMB</span>
+                    </div>
+
+                    <div class="hp-card-meta slim">
+                        <span><strong>Categoria:</strong> @p.Categoria</span>
+                    </div>
+
+                    @if (UserCtx.IsAuthenticated())
+                    {
+                        <div class="hp-card-actions"
+                             style="cursor: auto;"
+                             @onclick:stopPropagation="true"
+                             @onmousedown:stopPropagation="true"
+                             @onmouseup:stopPropagation="true">
+
+                            <strong class="product-card-price">@BRL(p.Preco)</strong>
+
+                            <div class="product-card-buy">
+                                <div class="qty-stepper" aria-label="Quantidade">
+                                    <button type="button"
+                                            class="qty-step-btn"
+                                            aria-label="Diminuir quantidade"
+                                            @onpointerdown="() => StartQtyRepeat(p, -1)"
+                                            @onpointerup="StopQtyRepeat"
+                                            @onpointerleave="StopQtyRepeat"
+                                            @onpointercancel="StopQtyRepeat"
+                                            @onclick:stopPropagation="true"
+                                            @onpointerdown:stopPropagation="true"
+                                            @onpointerup:stopPropagation="true"
+                                            @onpointerleave:stopPropagation="true"
+                                            @onpointercancel:stopPropagation="true"
+                                            @onmousedown:stopPropagation="true"
+                                            @onmouseup:stopPropagation="true">-</button>
+
+                                    <input type="number"
+                                           class="qty-step-input"
+                                           min="1" step="1"
+                                           value="@GetQty(p)"
+                                           @onchange="e => SetQty(p, e)"
+                                           @onclick:stopPropagation="true"
+                                           @onmousedown:stopPropagation="true"
+                                           @onmouseup:stopPropagation="true" />
+
+                                    <button type="button"
+                                            class="qty-step-btn"
+                                            aria-label="Aumentar quantidade"
+                                            @onpointerdown="() => StartQtyRepeat(p, 1)"
+                                            @onpointerup="StopQtyRepeat"
+                                            @onpointerleave="StopQtyRepeat"
+                                            @onpointercancel="StopQtyRepeat"
+                                            @onclick:stopPropagation="true"
+                                            @onpointerdown:stopPropagation="true"
+                                            @onpointerup:stopPropagation="true"
+                                            @onpointerleave:stopPropagation="true"
+                                            @onpointercancel:stopPropagation="true"
+                                            @onmousedown:stopPropagation="true"
+                                            @onmouseup:stopPropagation="true">+</button>
+                                </div>
+
+                                <button type="button"
+                                        class="product-add-button"
+                                        aria-label="Adicionar ao carrinho"
+                                        title="Adicionar"
+                                        @onclick="() => Add(p)"
+                                        @onclick:stopPropagation="true"
+                                        @onmousedown:stopPropagation="true"
+                                        @onmouseup:stopPropagation="true">
+                                    adicionar
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="hp-price-locked"
+                             style="cursor: auto;"
+                             @onclick:stopPropagation="true"
+                             @onmousedown:stopPropagation="true"
+                            @onmouseup:stopPropagation="true">
+
+                            <span>Para visualizar o preço</span>
+                            <span><button type="button" class="hp-price-link" @onclick="AbrirCadastroFlyout" @onclick:stopPropagation="true">Cadastre-se</button> gratuitamente ou</span>
+                            <span>faça o <button type="button" class="hp-price-link" @onclick="AbrirLoginFlyout" @onclick:stopPropagation="true">Login</button></span>
+
+                            <button type="button"
+                                    class="hp-price-btn"
+                                    @onclick="AbrirLoginFlyout"
+                                    @onclick:stopPropagation="true">
+                                Ver Preço
+                            </button>
+                        </div>
+                    }
+                </div>
+            </article>
+        }
+        </div>
+
+        <div class="hp-pager2-info">
+            Mostrando @inicio–@fim de @totalItems
+        </div>
+
+        <div class="hp-pager2-row">
+            <nav class="hp-pager2">
+                <button class="hp-page-nav" @onclick="@(() => IrParaPagina(paginaAtual - 1))" disabled="@(paginaAtual == 1)">‹</button>
+                @foreach (var n in PageNumbers())
+                {
+                    <button class="hp-page @(n == paginaAtual ? "active" : "")"
+                            @onclick="@(() => IrParaPagina(n))">
+                        @n
+                    </button>
+                }
+                <button class="hp-page-nav" @onclick="@(() => IrParaPagina(paginaAtual + 1))" disabled="@(paginaAtual == totalPaginas)">›</button>
+            </nav>
+        </div>
+    }
+        </section>
+
+        <aside class="product-filter-panel" aria-label="Filtros de produtos">
+            <div class="filter-found">@totalItems produtos encontrados</div>
+
+            <div class="filter-group">
+                <div class="filter-title">@FiltroDepartamentoTitulo</div>
+                <div class="filter-options-scroll">
+                    @foreach (var item in FiltroDepartamentoItems)
+                    {
+                        <button type="button"
+                                class="filter-option @(item.Active ? "active" : "")"
+                                @onclick="() => IrParaFiltroDepartamento(item)">
+                            <span class="filter-radio"></span>
+                            <span>@item.Nome</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (marcasFiltro.Count > 0)
+            {
+                <div class="filter-group">
+                    <div class="filter-title">Marcas</div>
+                    <div class="filter-options-scroll">
+                        @foreach (var marca in marcasFiltro)
+                        {
+                            <button type="button"
+                                    class="filter-option @(string.Equals(marca, filtroMarca, StringComparison.OrdinalIgnoreCase) ? "active" : "")"
+                                    @onclick="() => AplicarMarca(marca)">
+                                <span class="filter-radio"></span>
+                                <span>@marca</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="filter-group">
+                <div class="filter-title">Preço</div>
+                <div class="filter-price-range">
+                    <input type="number" min="0" step="0.01" placeholder="Mín." @bind="precoMinInput" />
+                    <input type="number" min="0" step="0.01" placeholder="Máx." @bind="precoMaxInput" />
+                </div>
+                @if (precoDisponivelMin.HasValue && precoDisponivelMax.HasValue)
+                {
+                    <div class="filter-price-hint">
+                        @BRL(precoDisponivelMin.Value) - @BRL(precoDisponivelMax.Value)
+                    </div>
+                }
+                <button type="button" class="filter-apply" @onclick="AplicarPreco">Aplicar preço</button>
+            </div>
+
+            @if (TemFiltros)
+            {
+                <button type="button" class="filter-clear" @onclick="LimparFiltros">Limpar filtros</button>
+            }
+        </aside>
+    </div>
+
+@code {
+    [CascadingParameter(Name = "OpenLoginFlyout")]
+    public Func<Task>? OpenLoginFlyout { get; set; }
+
+    [CascadingParameter(Name = "OpenCadastroFlyout")]
+    public Func<Task>? OpenCadastroFlyout { get; set; }
+
+    // Querystring (fonte da verdade)
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "gp")] public string? Gp { get; set; }
+    [SupplyParameterFromQuery(Name = "sp")] public string? Sp { get; set; }
+    [SupplyParameterFromQuery(Name = "marca")] public string? Marca { get; set; }
+    [SupplyParameterFromQuery(Name = "pmin")] public decimal? PMin { get; set; }
+    [SupplyParameterFromQuery(Name = "pmax")] public decimal? PMax { get; set; }
+    [SupplyParameterFromQuery(Name = "nov")] public int? Nov { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public int? Page { get; set; }
+
+    // ===== Filtros efetivos usados na consulta =====
+    string filtroNome = string.Empty;
+    string? filtroGpCod;
+    string? filtroSpCod;
+    string? filtroMarca;
+    decimal? filtroPrecoMin;
+    decimal? filtroPrecoMax;
+    bool apenasNovidades = false;
+
+    // descrição do filtro (para cards e UI)
+    string? filtroGpDesc;
+    string? filtroSpDesc;
+
+    // ===== Paginação =====
+    int paginaAtual = 1;
+    int pageSize = 24;
+    int totalItems = 0;
+    int totalPaginas = 0;
+    int inicio => (totalItems == 0) ? 0 : ((paginaAtual - 1) * pageSize) + 1;
+    int fim => Math.Min(paginaAtual * pageSize, totalItems);
+
+    // ===== Dados =====
+    List<ProductCard> paginaProdutos = new();
+
+    // ===== Modal galeria =====
+    bool modalOpen = false;
+    string? modalBarcode;
+    string? modalTitle;
+
+    bool TemFiltros =>
+        (!string.IsNullOrWhiteSpace(filtroNome)) ||
+        (!string.IsNullOrWhiteSpace(filtroGpCod)) ||
+        (!string.IsNullOrWhiteSpace(filtroSpCod)) ||
+        (!string.IsNullOrWhiteSpace(filtroMarca)) ||
+        filtroPrecoMin.HasValue ||
+        filtroPrecoMax.HasValue ||
+        (apenasNovidades);
+
+    List<FilterItem> categoriasFiltro = new();
+    List<FilterItem> subcategoriasFiltro = new();
+    List<string> marcasFiltro = new();
+    decimal? precoDisponivelMin;
+    decimal? precoDisponivelMax;
+    decimal? precoMinInput;
+    decimal? precoMaxInput;
+    readonly SemaphoreSlim loadGate = new(1, 1);
+    CancellationTokenSource? loadingDelayCts;
+    bool showLoading;
+    string? lastLoadKey;
+    string? lastFilterKey;
+    bool scrollProductsTopAfterRender;
+    Dictionary<string, string>? mapGrupoCache;
+    Dictionary<string, string>? mapSubCache;
+
+    static string BRL(decimal valor) => $"R$ {valor:N2}";
+
+    Task AbrirLoginFlyout() => OpenLoginFlyout?.Invoke() ?? Task.CompletedTask;
+    Task AbrirCadastroFlyout() => OpenCadastroFlyout?.Invoke() ?? Task.CompletedTask;
+
+    string FiltroDepartamentoTitulo => string.IsNullOrWhiteSpace(filtroGpCod) ? "Categorias" : "Subcategorias";
+    IEnumerable<FilterItem> FiltroDepartamentoItems => string.IsNullOrWhiteSpace(filtroGpCod) ? categoriasFiltro : subcategoriasFiltro;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var loadKey = $"{Q}|{Gp}|{Sp}|{Marca}|{PMin}|{PMax}|{Nov}|{Page}";
+        var filterKey = $"{Q}|{Gp}|{Sp}|{Marca}|{PMin}|{PMax}|{Nov}";
+        if (string.Equals(loadKey, lastLoadKey, StringComparison.Ordinal))
+            return;
+
+        await loadGate.WaitAsync();
+        try
+        {
+            if (string.Equals(loadKey, lastLoadKey, StringComparison.Ordinal))
+                return;
+
+            lastLoadKey = loadKey;
+            var filtrosMudaram = !string.Equals(filterKey, lastFilterKey, StringComparison.Ordinal);
+            StartLoadingDelay();
+
+        filtroNome = (Q ?? "").Trim();
+        filtroGpCod = string.IsNullOrWhiteSpace(Gp) ? null : Gp.Trim();
+        filtroSpCod = string.IsNullOrWhiteSpace(Sp) ? null : Sp.Trim();
+        filtroMarca = string.IsNullOrWhiteSpace(Marca) ? null : Marca.Trim();
+        filtroPrecoMin = PMin;
+        filtroPrecoMax = PMax;
+        precoMinInput = filtroPrecoMin;
+        precoMaxInput = filtroPrecoMax;
+        apenasNovidades = (Nov ?? 0) == 1;
+
+        paginaAtual = Page.HasValue && Page.Value > 0 ? Page.Value : 1;
+
+        // resolve descrições do filtro (para não mostrar numérico/código)
+        if (filtrosMudaram)
+            await ResolverDescricoesDoFiltroAsync();
+
+        await CarregarPaginaAsync(filtrosMudaram);
+        lastFilterKey = filterKey;
+        }
+        finally
+        {
+            StopLoadingDelay();
+            loadGate.Release();
+        }
+    }
+
+    void StartLoadingDelay()
+    {
+        loadingDelayCts?.Cancel();
+        loadingDelayCts?.Dispose();
+        loadingDelayCts = new CancellationTokenSource();
+        showLoading = false;
+        var token = loadingDelayCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(220, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await InvokeAsync(() =>
+                    {
+                        showLoading = true;
+                        StateHasChanged();
+                    });
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, token);
+    }
+
+    void StopLoadingDelay()
+    {
+        loadingDelayCts?.Cancel();
+        loadingDelayCts?.Dispose();
+        loadingDelayCts = null;
+
+        if (showLoading)
+        {
+            showLoading = false;
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollProductsTopAfterRender)
+            return;
+
+        scrollProductsTopAfterRender = false;
+
+        try
+        {
+            await JS.InvokeVoidAsync("ui.scrollToSelectorTop", "#product-results-top");
+        }
+        catch
+        {
+        }
+    }
+
+    async Task ResolverDescricoesDoFiltroAsync()
+    {
+        filtroGpDesc = null;
+        filtroSpDesc = null;
+
+        if (string.IsNullOrWhiteSpace(filtroGpCod))
+            return;
+
+        try
+        {
+            filtroGpDesc = await _context.GruposProduto.AsNoTracking()
+                .Where(g => g.GP_COD == filtroGpCod)
+                .Select(g => g.GP_DESCRICAO)
+                .FirstOrDefaultAsync();
+
+            if (!string.IsNullOrWhiteSpace(filtroSpCod))
+            {
+                filtroSpDesc = await _context.SubGruposProduto.AsNoTracking()
+                    .Where(s => s.GP_COD == filtroGpCod && s.SP_COD == filtroSpCod)
+                    .Select(s => s.SP_DESCRICAO)
+                    .FirstOrDefaultAsync();
+            }
+        }
+        catch
+        {
+            // se falhar, fica null e os cards não quebram
+            filtroGpDesc = null;
+            filtroSpDesc = null;
+        }
+    }
+
+    async Task EnsureCategoriaMapsAsync()
+    {
+        if (mapGrupoCache is not null && mapSubCache is not null)
+            return;
+
+        mapGrupoCache = await _context.GruposProduto.AsNoTracking()
+            .ToDictionaryAsync(g => g.GP_COD, g => g.GP_DESCRICAO);
+
+        mapSubCache = await _context.SubGruposProduto.AsNoTracking()
+            .ToDictionaryAsync(s => $"{s.GP_COD}|{s.SP_COD}", s => s.SP_DESCRICAO);
+    }
+
+    async Task CarregarPaginaAsync(bool atualizarFiltros)
+    {
+            // ===== REGRA BASE (sempre) =====
+            IQueryable<Product> baseQuery = _context.Products.AsNoTracking()
+                .Where(p =>
+                    p.PR_SAI_TAB != null && p.PR_SAI_TAB.Trim().ToUpper() == "S" &&
+                    p.VD_VENDIDO != null && p.VD_VENDIDO.Trim().ToUpper() == "S" &&
+                    p.VD_WEB_EXIBIR != null && p.VD_WEB_EXIBIR.Trim().ToUpper() == "S" &&
+                    p.PR_DESCRICAO != null && p.PR_DESCRICAO.Trim() != "");
+
+            // Busca por nome
+            if (!string.IsNullOrWhiteSpace(filtroNome))
+            {
+                var termo = filtroNome.Trim();
+                var termos = termo
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+
+                foreach (var palavra in termos)
+                {
+                    var termoAtual = palavra;
+                    baseQuery = baseQuery.Where(p =>
+                        p.PR_DESCRICAO!.Contains(termoAtual) ||
+                        p.VD_COD_BAR!.Contains(termo));
+                }
+            }
+
+            // Novidades
+            if (apenasNovidades)
+            {
+                baseQuery = baseQuery.Where(p =>
+                    p.VD_WEB_LANCAMENTO != null &&
+                    p.VD_WEB_LANCAMENTO.Trim().ToUpper() == "S");
+            }
+
+            // ===== Filtro por Grupo/Subgrupo via VIEW (produto pode estar em mais de um) =====
+            if (!string.IsNullOrWhiteSpace(filtroGpCod))
+            {
+                var gp = filtroGpCod.Trim();
+                var sp = string.IsNullOrWhiteSpace(filtroSpCod) ? null : filtroSpCod.Trim();
+
+                baseQuery = baseQuery.Where(p =>
+                _context.VProdutoGpTodos.Any(v =>
+                    v.PR_COD == p.PR_COD &&
+                    v.GP_COD != null && v.GP_COD == gp &&
+                    (sp == null || (v.SP_COD != null && v.SP_COD == sp))
+                )
+                        );
+            }
+
+            var baseDepartamentosFiltro = baseQuery;
+            if (!string.IsNullOrWhiteSpace(filtroMarca))
+            {
+                var marcaFiltro = filtroMarca.Trim();
+                baseDepartamentosFiltro = baseDepartamentosFiltro.Where(p =>
+                    p.PR_COD_FOR != null &&
+                    (p.PR_COD_FOR == marcaFiltro || p.PR_COD_FOR.Contains(marcaFiltro)));
+            }
+
+            if (atualizarFiltros)
+            {
+                await CarregarFiltrosAsync(baseQuery, baseDepartamentosFiltro);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtroMarca))
+            {
+                var marca = filtroMarca.Trim();
+                baseQuery = baseQuery.Where(p =>
+                    p.PR_COD_FOR != null &&
+                    (p.PR_COD_FOR == marca || p.PR_COD_FOR.Contains(marca)));
+            }
+
+            if (filtroPrecoMin.HasValue)
+                baseQuery = baseQuery.Where(p => (AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD) ?? 0m) >= filtroPrecoMin.Value);
+
+            if (filtroPrecoMax.HasValue)
+                baseQuery = baseQuery.Where(p => (AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD) ?? 0m) <= filtroPrecoMax.Value);
+
+            if (atualizarFiltros || totalItems == 0)
+            {
+                totalItems = await baseQuery.CountAsync();
+                totalPaginas = (int)Math.Ceiling(totalItems / (double)pageSize);
+                if (totalPaginas <= 0) totalPaginas = 1;
+            }
+            if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
+
+            // Mapas para descrição (evitar código numérico no card)
+            await EnsureCategoriaMapsAsync();
+            var mapGrupo = mapGrupoCache!;
+            var mapSub = mapSubCache!;
+
+            paginaProdutos = await baseQuery
+                .OrderBy(p => p.PR_DESCRICAO)
+                .Skip((paginaAtual - 1) * pageSize)
+                .Take(pageSize)
+                .Select(p => new ProductCard
+                {
+                    PR_COD = p.PR_COD,
+                    UN_COD = p.UN_COD,
+                    Nome = p.PR_DESCRICAO!,
+                    Preco = AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD) ?? 0m,
+                    Categoria = "", // preenchido abaixo
+                    EMB = p.EMB,
+                    CodigoBarras = p.VD_COD_BAR,
+                    PR_COD_FOR = p.PR_COD_FOR,
+                    PR_MOD_FOR = p.PR_MOD_FOR,
+
+                    // guardamos os códigos do principal para resolver descrição
+                    _GpCod = p.GP_COD,
+                    _SpCod = p.SP_COD
+                })
+                .ToListAsync();
+
+            // Pós-processamento para setar Categoria com DESCRIÇÃO
+            foreach (var c in paginaProdutos)
+            {
+                // Se existe filtro ativo, a categoria exibida deve refletir o filtro (com DESCRIÇÃO)
+                if (!string.IsNullOrWhiteSpace(filtroGpCod))
+                {
+                    var gdesc = filtroGpDesc ?? filtroGpCod;
+                    if (!string.IsNullOrWhiteSpace(filtroSpCod))
+                    {
+                        var sdesc = filtroSpDesc ?? filtroSpCod;
+                        c.Categoria = $"{gdesc} > {sdesc}";
+                    }
+                    else
+                    {
+                        c.Categoria = gdesc;
+                    }
+                    continue;
+                }
+
+                // Sem filtro: usa GP/SP principal do Products (descrição via mapas)
+                if (!string.IsNullOrWhiteSpace(c._GpCod) && mapGrupo.TryGetValue(c._GpCod, out var g))
+                {
+                    if (!string.IsNullOrWhiteSpace(c._SpCod) && mapSub.TryGetValue($"{c._GpCod}|{c._SpCod}", out var s))
+                        c.Categoria = $"{g} > {s}";
+                    else
+                        c.Categoria = g;
+                }
+                else
+            {
+                c.Categoria = "";
+            }
+    }
+    }
+
+    async Task CarregarFiltrosAsync(IQueryable<Product> baseParaMarcas, IQueryable<Product> baseParaDepartamentos)
+    {
+        categoriasFiltro.Clear();
+        subcategoriasFiltro.Clear();
+        marcasFiltro.Clear();
+        precoDisponivelMin = null;
+        precoDisponivelMax = null;
+
+        try
+        {
+            var produtosCodigosDepartamentos = baseParaDepartamentos.Select(p => p.PR_COD);
+
+            if (string.IsNullOrWhiteSpace(filtroGpCod))
+            {
+                var gps = await _context.VProdutoGpTodos.AsNoTracking()
+                    .Where(v => v.GP_COD != null && produtosCodigosDepartamentos.Contains(v.PR_COD))
+                    .Select(v => v.GP_COD!)
+                    .Distinct()
+                    .ToListAsync();
+
+                var gruposFiltro = await _context.GruposProduto.AsNoTracking()
+                    .Where(g => gps.Contains(g.GP_COD))
+                    .OrderBy(g => g.GP_DESCRICAO)
+                    .ToListAsync();
+
+                categoriasFiltro = gruposFiltro
+                    .Select(g => new FilterItem(g.GP_COD, g.GP_DESCRICAO, string.Equals(g.GP_COD, filtroGpCod, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+            }
+            else
+            {
+                var gp = filtroGpCod.Trim();
+                var sps = await _context.VProdutoGpTodos.AsNoTracking()
+                    .Where(v => v.GP_COD == gp && v.SP_COD != null && produtosCodigosDepartamentos.Contains(v.PR_COD))
+                    .Select(v => v.SP_COD!)
+                    .Distinct()
+                    .ToListAsync();
+
+                var subsFiltro = await _context.SubGruposProduto.AsNoTracking()
+                    .Where(s => s.GP_COD == gp && sps.Contains(s.SP_COD))
+                    .OrderBy(s => s.SP_DESCRICAO)
+                    .ToListAsync();
+
+                subcategoriasFiltro = subsFiltro
+                    .Select(s => new FilterItem(s.SP_COD, s.SP_DESCRICAO, string.Equals(s.SP_COD, filtroSpCod, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+            }
+
+            marcasFiltro = await baseParaMarcas
+                .Where(p => p.PR_COD_FOR != null && p.PR_COD_FOR.Trim() != "")
+                .Select(p => p.PR_COD_FOR!)
+                .Distinct()
+                .OrderBy(x => x)
+                .Take(12)
+                .ToListAsync();
+
+            var precoQuery = baseParaMarcas
+                .Select(p => AppDbContext.ValorUnitSite(p.PR_COD, p.UN_COD))
+                .Where(valor => valor != null);
+
+            precoDisponivelMin = await precoQuery.MinAsync();
+            precoDisponivelMax = await precoQuery.MaxAsync();
+        }
+        catch
+        {
+            categoriasFiltro.Clear();
+            subcategoriasFiltro.Clear();
+            marcasFiltro.Clear();
+            precoDisponivelMin = null;
+            precoDisponivelMax = null;
+        }
+    }
+
+    void OpenModal(ProductCard p)
+    {
+        modalOpen = true;
+        modalBarcode = p.CodigoBarras;
+        modalTitle = p.Nome;
+    }
+
+    async Task Add(ProductCard p)
+    {
+        if (!UserCtx.IsAuthenticated())
+        {
+            await AbrirLoginFlyout();
+            return;
+        }
+        await Cart.AdicionarItemAsync(p.PR_COD, p.UN_COD, GetQty(p), p.Preco);
+        await CartState.RefreshAsync();
+        Toast.Show($"{p.Nome} adicionado ao carrinho.", 2);
+    }
+
+    async Task IrParaPagina(int pagina)
+    {
+        pagina = Math.Max(1, pagina);
+        scrollProductsTopAfterRender = true;
+
+        var query = new Dictionary<string, string?>();
+
+        if (!string.IsNullOrWhiteSpace(filtroNome)) query["q"] = filtroNome;
+        if (!string.IsNullOrWhiteSpace(filtroGpCod)) query["gp"] = filtroGpCod;
+        if (!string.IsNullOrWhiteSpace(filtroSpCod)) query["sp"] = filtroSpCod;
+        if (!string.IsNullOrWhiteSpace(filtroMarca)) query["marca"] = filtroMarca;
+        if (filtroPrecoMin.HasValue) query["pmin"] = filtroPrecoMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (filtroPrecoMax.HasValue) query["pmax"] = filtroPrecoMax.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (apenasNovidades) query["nov"] = "1";
+        query["page"] = pagina.ToString();
+
+        var url = QueryHelpers.AddQueryString("/produtos", query);
+        Nav.NavigateTo(url);
+    }
+
+    void IrParaFiltroDepartamento(FilterItem item)
+    {
+        var query = QueryBaseSemPagina();
+
+        if (string.IsNullOrWhiteSpace(filtroGpCod))
+        {
+            query["gp"] = item.Codigo;
+            query.Remove("sp");
+        }
+        else
+        {
+            query["gp"] = filtroGpCod;
+            query["sp"] = item.Codigo;
+        }
+
+        Nav.NavigateTo(QueryHelpers.AddQueryString("/produtos", query));
+    }
+
+    void AplicarMarca(string marca)
+    {
+        var query = QueryBaseSemPagina();
+        query["marca"] = marca;
+        Nav.NavigateTo(QueryHelpers.AddQueryString("/produtos", query));
+    }
+
+    void AplicarPreco()
+    {
+        var query = QueryBaseSemPagina();
+
+        if (precoMinInput.HasValue)
+            query["pmin"] = precoMinInput.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        else
+            query.Remove("pmin");
+
+        if (precoMaxInput.HasValue)
+            query["pmax"] = precoMaxInput.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        else
+            query.Remove("pmax");
+
+        Nav.NavigateTo(QueryHelpers.AddQueryString("/produtos", query));
+    }
+
+    void LimparFiltros()
+    {
+        Nav.NavigateTo("/produtos");
+    }
+
+    Dictionary<string, string?> QueryBaseSemPagina()
+    {
+        var query = new Dictionary<string, string?>();
+
+        if (!string.IsNullOrWhiteSpace(filtroNome)) query["q"] = filtroNome;
+        if (!string.IsNullOrWhiteSpace(filtroGpCod)) query["gp"] = filtroGpCod;
+        if (!string.IsNullOrWhiteSpace(filtroSpCod)) query["sp"] = filtroSpCod;
+        if (!string.IsNullOrWhiteSpace(filtroMarca)) query["marca"] = filtroMarca;
+        if (filtroPrecoMin.HasValue) query["pmin"] = filtroPrecoMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (filtroPrecoMax.HasValue) query["pmax"] = filtroPrecoMax.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (apenasNovidades) query["nov"] = "1";
+
+        return query;
+    }
+
+    // ===== DTO =====
+    sealed class ProductCard
+    {
+        public string PR_COD { get; set; } = "";
+        public string UN_COD { get; set; } = "";
+        public string Nome { get; set; } = "";
+        public decimal Preco { get; set; }
+
+        public string Categoria { get; set; } = "";
+
+        public string? EMB { get; set; }
+        public string? CodigoBarras { get; set; }
+        public string? PR_COD_FOR { get; set; }
+        public string? PR_MOD_FOR { get; set; }
+
+        // interno (não renderiza) para resolver descrição
+        public string? _GpCod { get; set; }
+        public string? _SpCod { get; set; }
+    }
+
+    sealed record FilterItem(string Codigo, string Nome, bool Active);
+
+    // ===== Paginação (janela) =====
+    int MaxPageButtons = 5;
+    IEnumerable<int> PageNumbers()
+    {
+        if (totalPaginas <= 0) yield break;
+
+        var half = MaxPageButtons / 2;
+        var start = Math.Max(1, paginaAtual - half);
+        var end = Math.Min(totalPaginas, start + MaxPageButtons - 1);
+        start = Math.Max(1, end - MaxPageButtons + 1);
+
+        for (int i = start; i <= end; i++)
+            yield return i;
+    }
+    // ===== Quantidade por item =====
+    Dictionary<string, int> qty = new();
+    CancellationTokenSource? qtyRepeatCts;
+    string Key(ProductCard p) => $"{p.PR_COD}|{p.UN_COD}";
+    int GetQty(ProductCard p) => qty.TryGetValue(Key(p), out var n) ? n : 1;
+
+    void IncreaseQty(ProductCard p) => qty[Key(p)] = GetQty(p) + 1;
+
+    void DecreaseQty(ProductCard p)
+    {
+        var current = GetQty(p);
+        qty[Key(p)] = current > 1 ? current - 1 : 1;
+    }
+
+    void SetQty(ProductCard p, ChangeEventArgs e)
+    {
+        if (int.TryParse(e?.Value?.ToString(), out var n) && n > 0)
+            qty[Key(p)] = n;
+    }
+
+    async Task StartQtyRepeat(ProductCard p, int delta)
+    {
+        StopQtyRepeat();
+        qtyRepeatCts = new CancellationTokenSource();
+        var token = qtyRepeatCts.Token;
+
+        ChangeQty(p, delta);
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(320, token);
+            while (!token.IsCancellationRequested)
+            {
+                ChangeQty(p, delta);
+                await InvokeAsync(StateHasChanged);
+                await Task.Delay(70, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    void StopQtyRepeat()
+    {
+        qtyRepeatCts?.Cancel();
+        qtyRepeatCts?.Dispose();
+        qtyRepeatCts = null;
+    }
+
+    void ChangeQty(ProductCard p, int delta)
+    {
+        var next = GetQty(p) + delta;
+        qty[Key(p)] = next > 1 ? next : 1;
+    }
+}

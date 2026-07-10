@@ -1,0 +1,187 @@
+﻿@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@inject CatalogoProdutosBlazor.Services.UsuarioService UsuarioSvc
+@inject CatalogoProdutosBlazor.Services.IUserContext UserCtx
+@inject CatalogoProdutosBlazor.Services.ToastService Toast
+@inject NavigationManager Nav
+<h4>Meus dados</h4>
+@if (!UserCtx.IsAuthenticated())
+{
+  <div class="alert alert-warning">Entre para acessar seus dados.</div>
+    <NavLink class="btn btn-dark" href="/login">Entrar</NavLink>
+}
+else if (form is null || editContext is null)
+{
+  <p>Carregando…</p>
+}
+else
+{
+<EditForm EditContext="@editContext" OnValidSubmit="Salvar">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label>Nome</label>
+        <InputText class="form-control" @bind-Value="form.Nome" />
+            <ValidationMessage For="@(() => form.Nome)" />
+    </div>
+
+    <div class="mb-3">
+        <label>Telefone</label>
+        <InputText class="form-control" @bind-Value="form.Telefone" />
+            <ValidationMessage For="@(() => form.Telefone)" />
+    </div>
+
+    <div class="mb-3">
+        <label>CNPJ</label>
+        <InputText class="form-control" @bind-Value="form.CNPJ" maxlength="32" @oninput="NormalizarCnpj" />
+            <ValidationMessage For="@(() => form.CNPJ)" />
+    </div>
+
+    <div class="mb-3">
+        <label>E-mail</label>
+            <InputText class="form-control" @bind-Value="form.Email" disabled />
+            <ValidationMessage For="@(() => form.Email)" />
+    </div>
+
+    <fieldset class="border p-3 rounded">
+        <legend class="float-none w-auto px-2">Trocar senha</legend>
+        <div class="row g-2">
+            <div class="col-md">
+                <label>Nova senha</label>
+                    <div class="pwd-wrap">
+                        <InputText type="@NovaSenhaType" class="form-control" @bind-Value="form.NovaSenha" />
+                        <button type="button" class="pwd-eye" @onclick="ToggleNovaSenha">
+                                <img src="@NovaSenhaIcon" alt="Mostrar/ocultar senha" />
+                            
+                        </button>
+                        
+                    </div>
+                         <ValidationMessage For="@(() => form.NovaSenha)" />
+            </div>
+            <div class="col-md">
+                <label>Confirmar</label>
+                    <div class="pwd-wrap">
+                        <InputText type="@ConfirmarSenhaType" class="form-control" @bind-Value="form.ConfirmarSenha" />
+                        <button type="button" class="pwd-eye" @onclick="ToggleConfirmarSenha">
+                                <img src="@ConfirmarSenhaIcon" alt="Mostrar/ocultar senha" />
+                            
+                        </button>
+                        
+                    </div>
+                        <ValidationMessage For="@(() => form.ConfirmarSenha)" />
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="account-save-row">
+        <button class="btn btn-primary mt-3">Salvar</button>
+    </div>
+</EditForm>
+}
+
+@code {
+    CatalogoProdutosBlazor.Services.UsuarioService.UsuarioEditarVm? form;
+    EditContext? editContext;
+    ValidationMessageStore? validationStore;
+    [Parameter, SupplyParameterFromQuery]
+    public int? saved { get; set; }
+    private bool _showNovaSenha;
+    private bool _showConfirmarSenha;
+    private string NovaSenhaType => _showNovaSenha ? "text" : "password";
+    private string ConfirmarSenhaType => _showConfirmarSenha ? "text" : "password";
+    private string NovaSenhaIcon => _showNovaSenha ? "/Icones/eye-off.png" : "/Icones/eye.png";
+    private string ConfirmarSenhaIcon => _showConfirmarSenha ? "/Icones/eye-off.png" : "/Icones/eye.png";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (UserCtx.IsAuthenticated())
+        {
+            form = await UsuarioSvc.GetMeusDadosAsync();
+            editContext = new EditContext(form);
+            validationStore = new ValidationMessageStore(editContext);
+            editContext.OnFieldChanged += HandleFieldChanged;
+        }
+                // Se veio de um refresh pós-salvar, mostra toast agora (após reload)
+        if (saved == 1)
+                    {
+            Toast.Show("Dados salvos com sucesso.", 2);
+                        // opcional: limpar o querystring para não repetir ao dar F5
+                  Nav.NavigateTo("/conta/dados", replace: true);  // disponível em .NET 8
+                    }
+    }
+
+    async Task Salvar()
+    {
+        if (!UserCtx.IsAuthenticated() || form is null) return;
+        validationStore?.Clear();
+        editContext?.NotifyValidationStateChanged();
+
+        var (ok, m) = await UsuarioSvc.SalvarMeusDadosAsync(form);
+        if (!ok)
+                    {
+            if (editContext is not null && validationStore is not null && (m?.Contains("CNPJ", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                validationStore.Add(editContext.Field(nameof(CatalogoProdutosBlazor.Services.UsuarioService.UsuarioEditarVm.CNPJ)), m ?? "CNPJ inválido.");
+                editContext.NotifyValidationStateChanged();
+            }
+
+            Toast.Show(m ?? "Erro ao salvar.", 3);
+                        return;
+                    }
+
+        // Se alterou senha, força logout para reautenticar (evita inconsistência)
+        var mudouSenha = !string.IsNullOrWhiteSpace(form.NovaSenha) || !string.IsNullOrWhiteSpace(form.ConfirmarSenha);
+                if (mudouSenha)
+                    {
+            Toast.Show("Senha alterada. Faça login novamente.", 3);
+            Nav.NavigateTo("/logout", forceLoad: true);
+                        return;
+                    }
+        
+                // Força refresh do cookie (claims) fora do circuito Blazor,
+                // para atualizar imediatamente o "Olá, Nome" no header.
+        var returnUrl = Uri.EscapeDataString("/conta/dados?saved=1");
+        Nav.NavigateTo($"/auth/refresh?returnUrl={returnUrl}", forceLoad: true);
+    }
+
+    void HandleFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        if (e.FieldIdentifier.FieldName != nameof(CatalogoProdutosBlazor.Services.UsuarioService.UsuarioEditarVm.CNPJ))
+            return;
+
+        if (form is not null)
+            form.CNPJ = ApenasLetrasNumeros(form.CNPJ);
+
+        validationStore?.Clear(e.FieldIdentifier);
+        editContext?.NotifyValidationStateChanged();
+    }
+
+    static string ApenasLetrasNumeros(string? value) =>
+        new string((value ?? "")
+            .Where(char.IsAsciiLetterOrDigit)
+            .Select(char.ToUpperInvariant)
+            .Take(14)
+            .ToArray());
+
+    void NormalizarCnpj(ChangeEventArgs e)
+    {
+        if (form is null)
+            return;
+
+        form.CNPJ = ApenasLetrasNumeros(e.Value?.ToString());
+        validationStore?.Clear(editContext!.Field(nameof(CatalogoProdutosBlazor.Services.UsuarioService.UsuarioEditarVm.CNPJ)));
+        editContext?.NotifyValidationStateChanged();
+    }
+
+    public void Dispose()
+    {
+        if (editContext is not null)
+            editContext.OnFieldChanged -= HandleFieldChanged;
+    }
+
+    private void ToggleNovaSenha() => _showNovaSenha = !_showNovaSenha;
+    private void ToggleConfirmarSenha() => _showConfirmarSenha = !_showConfirmarSenha;
+}

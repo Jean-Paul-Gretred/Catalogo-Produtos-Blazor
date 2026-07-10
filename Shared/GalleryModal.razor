@@ -1,0 +1,309 @@
+﻿@using System.IO
+@inject IConfiguration Config
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+@inject IWebHostEnvironment Env
+
+@if (IsOpen)
+{
+    <div class="gm-backdrop" @onclick="Close">
+        <div class="gm-dialog"
+             @onclick:stopPropagation="true"
+             @onwheel:stopPropagation="true"
+             @onmousedown:stopPropagation="true"
+             @onmouseup:stopPropagation="true">
+
+            <div class="gm-stage">
+                <div class="gm-shell"
+                     @onclick:stopPropagation="true"
+                     @onwheel:stopPropagation="true"
+                     @onmousedown:stopPropagation="true"
+                     @onmouseup:stopPropagation="true">
+
+                    <div id="gallery-frame"
+                         class="gm-frame @(Zoomed ? "is-zoomed" : "")"
+                         @onclick:stopPropagation
+                         @onwheel:stopPropagation="true">
+
+                        <img class="gm-img @(Zoomed ? "is-zoomed" : "is-fit")"
+                             src="@(Images.Count == 0 ? "/imagens/imagem_nao_encontrada.webp" : Images[Current])"
+                             alt="@Title"
+                             title="Clique para dar zoom"
+                             @onclick:stopPropagation
+                             @onclick="ToggleZoom" />
+
+                    </div>
+
+                    <button type="button" class="gm-btn gm-close"
+                            title="Fechar (Esc)" aria-label="Fechar"
+                            @onclick="Close"
+                            @onclick:stopPropagation="true"
+                            @onmousedown:stopPropagation="true"
+                            @onmouseup:stopPropagation="true">
+                        <img class="gm-btn-icon" src="/icones/cross.png" alt="" />
+                    </button>
+
+                    <button type="button" class="gm-btn gm-prev"
+                            title="Anterior (←)" aria-label="Imagem anterior"
+                            disabled="@(Images.Count <= 1)"
+                            @onclick="Prev"
+                            @onclick:stopPropagation="true"
+                            @onmousedown:stopPropagation="true"
+                            @onmouseup:stopPropagation="true">
+                        <img class="gm-btn-icon" src="/icones/left-arrow.png" alt="" />
+                    </button>
+
+                    <button type="button" class="gm-btn gm-next"
+                            title="Próxima (→)" aria-label="Próxima imagem"
+                            disabled="@(Images.Count <= 1)"
+                            @onclick="Next"
+                            @onclick:stopPropagation="true"
+                            @onmousedown:stopPropagation="true"
+                            @onmouseup:stopPropagation="true">
+                        <img class="gm-btn-icon" src="/icones/right-arrow.png" alt="" />
+                    </button>
+
+                </div>
+            </div>
+
+            <div class="gm-caption">
+                <div class="gm-title">@Title</div>
+                @if (Images.Count > 1)
+                {
+                    <div class="gm-count">@(Current + 1) / @Images.Count</div>
+                }
+            </div>
+
+            @if (Images.Count > 1)
+            {
+                <div class="gm-thumbs">
+                    @for (int i = 0; i < Images.Count; i++)
+                    {
+                        var idx = i;  // <- MUITO IMPORTANTE: captura correta
+                                      <button type="button"
+                                              class="gm-thumb-btn @(idx == Current ? "is-active" : "")"
+                                              title="Selecionar imagem @(idx + 1)"
+                                              aria-label="Selecionar imagem @(idx + 1)"
+                                              @onclick:stopPropagation
+                                              @onclick="@(() => Go(idx))">
+                                          <img class="gm-thumb" src="@Images[idx]" alt="Miniatura @(idx + 1)" />
+                                      </button>
+                    }
+                </div>
+            }
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? Barcode { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public int MaxAlternates { get; set; } = 20;
+
+    public List<string> Images { get; set; } = new();
+    public int Current { get; set; } = 0;
+    bool Zoomed = false;
+
+    // Flags de interop
+    bool _bindPending = false;
+    bool _keysBound = false;
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !string.IsNullOrWhiteSpace(Barcode))
+        {
+            LoadImages();
+            Zoomed = false;
+            _bindPending = true; // pede bind quando renderizar
+        }
+        else
+        {
+            Images.Clear();
+            Current = 0;
+            Zoomed = false;
+            _bindPending = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_bindPending && !_keysBound)
+        {
+            await JS.InvokeVoidAsync("galleryKeys.bind");
+            await SetScrollLockAsync(true);
+            _keysBound = true;
+            _bindPending = false;
+        }
+
+        if (!IsOpen && _keysBound)
+        {
+            await JS.InvokeVoidAsync("galleryKeys.unbind");
+            await SetScrollLockAsync(false);
+            _keysBound = false;
+        }
+    }
+
+    void LoadImages()
+    {
+        Images.Clear();
+
+        // 1) Tenta pegar da config (UNC) – válido apenas se existir
+        var folder = Config["ImageFolderPath"];
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            // 2) Fallback: wwwroot/uploads (produção / padrão)
+            folder = Path.Combine(Env.WebRootPath, "uploads");
+        }
+
+        if (!Directory.Exists(folder)) return;
+
+        var exts = new[] { ".webp", ".png", ".jpg", ".jpeg" };
+        var urls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // base
+        foreach (var ext in exts)
+        {
+            var p = Path.Combine(folder, $"{Barcode}{ext}");
+            if (File.Exists(p)) urls.Add($"/imagens/{Barcode}{ext}");
+        }
+
+        // alternates
+        for (int i = 1; i <= MaxAlternates; i++)
+        {
+            foreach (var ext in exts)
+            {
+                var name = $"{Barcode}_{i}{ext}";
+                var p = Path.Combine(folder, name);
+                if (File.Exists(p)) urls.Add($"/imagens/{name}");
+            }
+        }
+
+        // Ordenação estável (base primeiro; alternates por índice; extensão por preferência)
+        Images = urls.Count == 0
+            ? new List<string> { "/imagens/imagem_nao_encontrada.webp" }
+            : urls.OrderBy(u => SortKey(u)).ToList();
+
+        Current = 0;
+    }
+
+    (int idx, int ext) SortKey(string url)
+    {
+        var file = Path.GetFileName(url) ?? string.Empty;
+        var ext = Path.GetExtension(file)?.ToLowerInvariant() ?? string.Empty;
+        var name = Path.GetFileNameWithoutExtension(file) ?? string.Empty;
+
+        // idx: 0 = imagem base (Barcode.ext), 1..N = Barcode_1..N, 9999 = outros
+        int idx = 9999;
+        if (!string.IsNullOrWhiteSpace(Barcode))
+        {
+            if (string.Equals(name, Barcode, StringComparison.OrdinalIgnoreCase))
+            {
+                idx = 0;
+            }
+            else if (name.StartsWith(Barcode + "_", StringComparison.OrdinalIgnoreCase))
+            {
+                var suffix = name[(Barcode.Length + 1)..];
+                if (int.TryParse(suffix, out var n)) idx = Math.Clamp(n, 1, 9998);
+            }
+        }
+
+        // preferência de extensão: png, jpg, jpeg, webp (ajuste se quiser)
+        int extOrder = ext switch
+        {
+            ".webp" => 0,
+            ".png" => 1,
+            ".jpg" => 2,
+            ".jpeg" => 3,
+            _ => 9
+        };
+
+        return (idx, extOrder);
+    }
+
+    async Task ToggleZoom()
+    {
+        Zoomed = !Zoomed;
+        await ResetFrameScrollAsync();
+    }
+
+    async Task Next()
+    {
+        if (Images.Count > 1)
+        {
+            Zoomed = false;
+            Current = (Current + 1) % Images.Count;
+            await ResetFrameScrollAsync();
+        }
+    }
+
+    async Task Prev()
+    {
+        if (Images.Count > 1)
+        {
+            Zoomed = false;
+            Current = (Current - 1 + Images.Count) % Images.Count;
+            await ResetFrameScrollAsync();
+        }
+    }
+
+    async Task Go(int i)
+    {
+        Zoomed = false;
+        Current = Math.Clamp(i, 0, Images.Count - 1);
+        await ResetFrameScrollAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keysBound)
+        {
+            await JS.InvokeVoidAsync("galleryKeys.unbind");
+            await SetScrollLockAsync(false);
+            _keysBound = false;
+        }
+    }
+
+    async Task Close()
+    {
+        Zoomed = false;
+
+        if (_keysBound)
+        {
+            await JS.InvokeVoidAsync("galleryKeys.unbind");
+            await SetScrollLockAsync(false);
+            _keysBound = false;
+        }
+
+        // NÃO limpe Images aqui.
+        // O OnParametersSet() já limpa quando IsOpen ficar false no pai.
+
+        if (OnClose.HasDelegate)
+            await OnClose.InvokeAsync();
+    }
+
+    async Task SetScrollLockAsync(bool locked)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("ui.setScrollLock", locked);
+        }
+        catch
+        {
+            // Se o script ainda não carregou, a galeria continua funcional.
+        }
+    }
+
+    async Task ResetFrameScrollAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("eval", "requestAnimationFrame(() => { const el = document.getElementById('gallery-frame'); if (el) { el.scrollTop = 0; el.scrollLeft = 0; } });");
+        }
+        catch
+        {
+        }
+    }
+}
