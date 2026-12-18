@@ -1,4 +1,4 @@
-# Blazor-Product-Catalog
+# Catálogo de Produtos — Blazor
 
 Catálogo web de produtos desenvolvido com Blazor e SQL Server.
 
